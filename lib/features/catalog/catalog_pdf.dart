@@ -1,0 +1,194 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../../data/models.dart';
+
+enum CatalogTemplate { grid, list, showcase }
+
+const templateLabels = {
+  CatalogTemplate.grid: 'Grid',
+  CatalogTemplate.list: 'List',
+  CatalogTemplate.showcase: 'Showcase',
+};
+
+/// Builds the catalog PDF. Without [font] (no internet for the Noto
+/// download) the built-in font is used, which has no ₹ glyph, so prices
+/// fall back to "Rs.".
+Future<Uint8List> buildCatalogPdf({
+  required Brand brand,
+  required List<Product> products,
+  required CatalogTemplate template,
+  pw.Font? font,
+  pw.Font? boldFont,
+}) async {
+  final rupee = font != null;
+  final color = PdfColor.fromInt(brand.colorValue);
+  final shop = brand.name.trim().isEmpty ? 'My Shop' : brand.name.trim();
+  final doc = pw.Document(
+    title: '$shop catalog',
+    theme: font == null ? null : pw.ThemeData.withFont(base: font, bold: boldFont ?? font),
+  );
+  String price(Product p) => formatPrice(p.price, rupee: rupee);
+
+  final footer = brand.phone.trim().isEmpty
+      ? null
+      : pw.Container(
+          alignment: pw.Alignment.center,
+          padding: const pw.EdgeInsets.only(top: 8),
+          child: pw.Text('Order on WhatsApp: ${brand.phone}',
+              style: pw.TextStyle(color: color, fontSize: 11, fontWeight: pw.FontWeight.bold)),
+        );
+
+  pw.Widget header() => pw.Align(alignment: pw.Alignment.centerLeft, child: pw.Container(
+        padding: const pw.EdgeInsets.only(bottom: 6),
+        margin: const pw.EdgeInsets.only(bottom: 12),
+        decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: color, width: 2))),
+        child: pw.Text(shop, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: color)),
+      ));
+
+  pw.Widget nameText(Product p, double size) => pw.Text(p.name,
+      maxLines: 2, style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold));
+  pw.Widget priceText(Product p, double size) => pw.Text(price(p),
+      style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold, color: color));
+
+  // ── Cover ────────────────────────────────────────────────────────────────
+  final logo = _image(brand.logoPath);
+  doc.addPage(pw.Page(
+    pageFormat: PdfPageFormat.a4,
+    build: (_) => pw.Column(
+      mainAxisAlignment: pw.MainAxisAlignment.center,
+      children: [
+        if (logo != null) pw.SizedBox(height: 140, child: pw.Image(logo, fit: pw.BoxFit.contain)),
+        pw.SizedBox(height: 24),
+        pw.Text(shop, textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(fontSize: 36, fontWeight: pw.FontWeight.bold, color: color)),
+        pw.SizedBox(height: 8),
+        pw.Text('Product Catalog', style: const pw.TextStyle(fontSize: 18, color: PdfColors.grey700)),
+        pw.SizedBox(height: 16),
+        pw.Container(width: 80, height: 4, color: color),
+        pw.SizedBox(height: 16),
+        pw.Text('${products.length} products', style: const pw.TextStyle(color: PdfColors.grey700)),
+        if (footer != null) footer,
+      ],
+    ),
+  ));
+
+  switch (template) {
+    case CatalogTemplate.grid:
+      for (var i = 0; i < products.length; i += 4) {
+        final chunk = products.sublist(i, (i + 4).clamp(0, products.length));
+        doc.addPage(pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+            header(),
+            // Fixed 2×2 cells; empty cells stay blank so a short last page stays top-aligned.
+            for (var r = 0; r < 2; r++) ...[
+              if (r == 1) pw.SizedBox(height: 12),
+              pw.Expanded(
+                child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                  for (var c = 0; c < 2; c++) ...[
+                    if (c == 1) pw.SizedBox(width: 12),
+                    pw.Expanded(
+                      child: r * 2 + c >= chunk.length
+                          ? pw.SizedBox()
+                          : pw.Container(
+                              padding: const pw.EdgeInsets.all(8),
+                              decoration: pw.BoxDecoration(
+                                  border: pw.Border.all(color: PdfColors.grey300),
+                                  borderRadius: pw.BorderRadius.circular(6)),
+                              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                                pw.Expanded(child: _photo(chunk[r * 2 + c].imagePath)),
+                                pw.SizedBox(height: 6),
+                                nameText(chunk[r * 2 + c], 12),
+                                pw.SizedBox(height: 2),
+                                priceText(chunk[r * 2 + c], 13),
+                              ]),
+                            ),
+                    ),
+                  ],
+                ]),
+              ),
+            ],
+            if (footer != null) footer,
+          ]),
+        ));
+      }
+    case CatalogTemplate.list:
+      doc.addPage(pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        header: (_) => header(),
+        footer: footer == null ? null : (_) => footer,
+        build: (_) => [
+          for (final p in products)
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(vertical: 8),
+              decoration: const pw.BoxDecoration(
+                  border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300))),
+              child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.SizedBox(width: 90, height: 90, child: _photo(p.imagePath)),
+                pw.SizedBox(width: 12),
+                pw.Expanded(
+                  child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                    nameText(p, 13),
+                    if (p.description.trim().isNotEmpty)
+                      pw.Text(p.description, maxLines: 3,
+                          style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+                  ]),
+                ),
+                pw.SizedBox(width: 12),
+                priceText(p, 14),
+              ]),
+            ),
+        ],
+      ));
+    case CatalogTemplate.showcase:
+      for (final p in products) {
+        doc.addPage(pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          build: (_) => pw.Column(children: [
+            header(),
+            pw.Expanded(child: _photo(p.imagePath)),
+            pw.SizedBox(height: 16),
+            pw.Text(p.name, maxLines: 2, textAlign: pw.TextAlign.center,
+                style: const pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
+            if (p.description.trim().isNotEmpty)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 6),
+                child: pw.Text(p.description, maxLines: 4, textAlign: pw.TextAlign.center,
+                    style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+              ),
+            pw.SizedBox(height: 10),
+            priceText(p, 24),
+            if (footer != null) footer,
+          ]),
+        ));
+      }
+  }
+
+  return doc.save();
+}
+
+pw.ImageProvider? _image(String? path) {
+  if (path == null) return null;
+  try {
+    final f = File(path);
+    return f.existsSync() ? pw.MemoryImage(f.readAsBytesSync()) : null;
+  } catch (_) {
+    return null; // unreadable or not an image: show the placeholder instead
+  }
+}
+
+pw.Widget _photo(String? path) {
+  final img = _image(path);
+  if (img == null) {
+    return pw.Container(
+      color: PdfColors.grey200,
+      alignment: pw.Alignment.center,
+      child: pw.Text('No photo', style: const pw.TextStyle(color: PdfColors.grey500)),
+    );
+  }
+  return pw.Center(child: pw.Image(img, fit: pw.BoxFit.contain));
+}
