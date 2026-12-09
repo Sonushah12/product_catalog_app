@@ -2,7 +2,31 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_subject_segmentation/google_mlkit_subject_segmentation.dart';
+
+/// On first use, Play services downloads the ML Kit model and calls fail
+/// with "...module to be downloaded...". Retry [run] until it is ready,
+/// then give up with a message the seller can act on.
+Future<T> retryWhileModelDownloads<T>(
+  Future<T> Function() run, {
+  int attempts = 10,
+  Duration wait = const Duration(seconds: 3),
+}) async {
+  for (var i = 1;; i++) {
+    try {
+      return await run();
+    } on PlatformException catch (e) {
+      final downloading = (e.message ?? '').contains('download');
+      if (!downloading) rethrow;
+      if (i >= attempts) {
+        throw Exception('The background tool is still downloading. '
+            'Keep the internet on and try again in a minute.');
+      }
+      await Future.delayed(wait);
+    }
+  }
+}
 
 /// Cuts the product out of [imagePath] with on-device ML Kit and places it
 /// on plain white. Product pixels are copied as-is, never regenerated.
@@ -16,7 +40,8 @@ Future<String> removeBackground(String imagePath, Directory outDir) async {
     ),
   );
   try {
-    final result = await segmenter.processImage(InputImage.fromFilePath(imagePath));
+    final result = await retryWhileModelDownloads(
+        () => segmenter.processImage(InputImage.fromFilePath(imagePath)));
     final cutout = result.foregroundBitmap;
     if (cutout == null || cutout.isEmpty) {
       throw Exception('No product found in this photo. Try a photo with the product in the centre.');

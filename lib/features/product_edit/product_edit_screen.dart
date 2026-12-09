@@ -69,8 +69,14 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       final path = await removeBackground(original ?? image!, store.dir);
       setState(() => image = path);
     } catch (e) {
-      Get.snackbar('Could not clean background', e.toString().replaceFirst('Exception: ', ''),
-          snackPosition: SnackPosition.BOTTOM);
+      debugPrint('removeBackground failed: $e');
+      // Our own Exceptions carry a seller-friendly message; platform errors don't.
+      final msg = e is Exception && e.toString().startsWith('Exception: ')
+          ? e.toString().substring('Exception: '.length)
+          : 'Could not clean this photo. Try another photo.';
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     } finally {
       if (mounted) setState(() => cleaning = false);
     }
