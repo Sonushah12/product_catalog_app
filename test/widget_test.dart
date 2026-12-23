@@ -6,8 +6,14 @@ import 'package:product_catalog_app/data/catalog_store.dart';
 import 'package:product_catalog_app/main.dart';
 
 void main() {
+  late CatalogStore store;
+  setUp(() async {
+    store = CatalogStore(Directory.systemTemp, inMemory: true);
+    await store.load();
+  });
+
   testWidgets('app opens on an empty product list', (tester) async {
-    Get.put(CatalogStore(Directory.systemTemp));
+    Get.put(store);
     await tester.pumpWidget(const CatalogApp());
     await tester.pumpAndSettle();
 

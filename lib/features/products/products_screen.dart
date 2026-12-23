@@ -66,8 +66,7 @@ class ProductsScreen extends StatelessWidget {
                 ],
               )),
               onDismissed: (_) {
-                store.products.remove(p);
-                store.save();
+                store.deleteProduct(p);
               },
               child: Card(
                 margin: EdgeInsets.zero,

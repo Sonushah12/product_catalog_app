@@ -170,11 +170,9 @@ class CatalogDesigner {
     return l == null ? null : pw.SizedBox(height: h, child: pw.Image(l, fit: pw.BoxFit.contain));
   }
 
-  /// wa.me needs the country code; a bare 10-digit number is an Indian mobile.
   late final String? _waLink = () {
-    final d = brand.phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
-    if (d.length < 10) return null;
-    return 'https://wa.me/${d.length == 10 ? '91$d' : d}';
+    final number = normalizePhone(brand.phone);
+    return number == null ? null : 'https://wa.me/$number';
   }();
 
   pw.Widget _order(double size, {PdfColor color = _ink}) {

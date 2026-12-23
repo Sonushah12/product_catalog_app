@@ -1,19 +1,36 @@
 class Brand {
   String name;
   String phone;
+  String address;
+  String email;
   String? logoPath;
   int colorValue;
 
-  Brand({this.name = '', this.phone = '', this.logoPath, this.colorValue = 0xFF6C63FF});
+  Brand({
+    this.name = '',
+    this.phone = '',
+    this.address = '',
+    this.email = '',
+    this.logoPath,
+    this.colorValue = 0xFF0B5D4B,
+  });
 
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'phone': phone, 'logoPath': logoPath, 'colorValue': colorValue};
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'phone': phone,
+        'address': address,
+        'email': email,
+        'logoPath': logoPath,
+        'colorValue': colorValue,
+      };
 
   factory Brand.fromJson(Map<String, dynamic> j) => Brand(
         name: j['name'] ?? '',
         phone: j['phone'] ?? '',
+        address: j['address'] ?? '',
+        email: j['email'] ?? '',
         logoPath: j['logoPath'],
-        colorValue: j['colorValue'] ?? 0xFF6C63FF,
+        colorValue: j['colorValue'] ?? 0xFF0B5D4B,
       );
 }
 
@@ -65,6 +82,16 @@ class Product {
         imagePath: j['imagePath'],
         originalPath: j['originalPath'],
       );
+}
+
+/// Digits with country code, as wa.me needs, or null if this can't be a phone
+/// number. A bare 10-digit number is an Indian mobile.
+String? normalizePhone(String input) {
+  final hasCode = input.trim().startsWith('+') || input.trim().startsWith('00');
+  final digits = input.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
+  if (!hasCode && digits.length == 10) return '91$digits';
+  final min = hasCode ? 8 : 11;
+  return digits.length >= min && digits.length <= 15 ? digits : null;
 }
 
 /// 1299 → ₹1,299 ; 129999 → ₹1,29,999 (Indian lakh grouping).

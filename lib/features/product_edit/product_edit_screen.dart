@@ -97,12 +97,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       ..description = desc.text.trim()
       ..imagePath = image
       ..originalPath = original;
-    if (existing == null) {
-      store.products.add(p);
-    } else {
-      store.products.refresh();
-    }
-    await store.save();
+    await store.saveProduct(p);
     Get.back();
   }
 

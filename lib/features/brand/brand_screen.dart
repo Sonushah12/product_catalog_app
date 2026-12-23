@@ -39,8 +39,7 @@ class _BrandScreenState extends State<BrandScreen> {
   }
 
   Future<void> _save() async {
-    store.brand.value = Brand(name: name.text.trim(), phone: phone.text.trim(), logoPath: logo, colorValue: color);
-    await store.save();
+    await store.saveBrand(Brand(name: name.text.trim(), phone: phone.text.trim(), logoPath: logo, colorValue: color));
     Get.back();
   }
 
