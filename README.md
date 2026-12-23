@@ -1,16 +1,9 @@
-# product_catalog_app
+# Catalog Maker
 
-A new Flutter project.
+Android app for small sellers: save your shop's brand, add products with photos, and share a branded PDF catalog on WhatsApp. Everything stays on the phone.
 
-## Getting Started
+    flutter run
+    flutter test
+    flutter build apk --release
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Design: [docs/superpowers/specs/2026-12-09-catalog-maker-design.md](docs/superpowers/specs/2026-12-09-catalog-maker-design.md)

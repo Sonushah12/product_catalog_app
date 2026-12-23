@@ -27,6 +27,8 @@ class CatalogStore extends GetxService {
     } catch (e) {
       // Missing on first launch, or corrupt: start empty rather than crash.
       debugPrint('catalog.json not loaded: $e');
+      // Keep an unreadable file, or the next save would overwrite it for good.
+      if (_file.existsSync()) _file.renameSync('${_file.path}.bad');
       brand.value = Brand();
       products.clear();
     }

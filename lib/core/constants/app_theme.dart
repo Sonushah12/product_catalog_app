@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Centralized theme configuration using Material 3.
 /// Defines color schemes, typography, and component themes.
@@ -48,6 +49,7 @@ abstract class AppTheme {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.dark, // a transparent bar defaults to white status icons
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: textPrimary,
@@ -130,10 +132,12 @@ abstract class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: const Color(0xFFEEEDFF),
         selectedColor: primary,
-        labelStyle: const TextStyle(
+        checkmarkColor: Colors.white,
+        labelStyle: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
-          color: primary,
+          color: WidgetStateColor.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? Colors.white : primary),
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),

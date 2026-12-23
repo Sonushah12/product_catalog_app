@@ -28,7 +28,6 @@ class ProductsScreen extends StatelessWidget {
         onPressed: () => Get.toNamed(AppRoutes.product),
         child: const Icon(Icons.add),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       body: Obx(() {
         if (store.products.isEmpty) {
           return const Center(

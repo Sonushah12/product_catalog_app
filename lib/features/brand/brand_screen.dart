@@ -35,7 +35,7 @@ class _BrandScreenState extends State<BrandScreen> {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800);
     if (x == null) return;
     final path = await store.importImage(x.path);
-    setState(() => logo = path);
+    if (mounted) setState(() => logo = path);
   }
 
   Future<void> _save() async {

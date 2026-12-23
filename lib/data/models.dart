@@ -59,8 +59,9 @@ class Product {
 
 /// 1299 → ₹1,299 ; 129999 → ₹1,29,999 (Indian lakh grouping).
 String formatPrice(double price, {bool rupee = true}) {
-  final whole = price.truncate();
-  final paise = ((price - whole) * 100).round();
+  final total = (price * 100).round(); // round first, so 99.999 is 100 and not 99.100
+  final whole = total ~/ 100;
+  final paise = total % 100;
   var digits = whole.toString();
   var grouped = '';
   if (digits.length > 3) {

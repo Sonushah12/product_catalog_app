@@ -14,6 +14,7 @@ void main() {
     expect(formatPrice(12345678), '₹1,23,45,678');
     expect(formatPrice(999), '₹999');
     expect(formatPrice(99.5), '₹99.50');
+    expect(formatPrice(99.999), '₹100');
     expect(formatPrice(1299, rupee: false), 'Rs. 1,299');
   });
 
@@ -40,6 +41,7 @@ void main() {
     await store.load();
     expect(store.products, isEmpty);
     expect(store.brand.value.name, '');
+    expect(File('${dir.path}/catalog.json.bad').readAsStringSync(), '{not json');
   });
 
   test('importImage copies the file into the store folder', () async {

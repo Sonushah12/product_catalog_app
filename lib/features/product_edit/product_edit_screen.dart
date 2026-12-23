@@ -42,7 +42,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     final x = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 90);
     if (x == null) return;
     final path = await store.importImage(x.path);
-    setState(() => image = original = path);
+    if (mounted) setState(() => image = original = path);
   }
 
   void _choosePhoto() => Get.bottomSheet(
@@ -67,7 +67,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     setState(() => cleaning = true);
     try {
       final path = await removeBackground(original ?? image!, store.dir);
-      setState(() => image = path);
+      if (mounted) setState(() => image = path);
     } catch (e) {
       debugPrint('removeBackground failed: $e');
       // Our own Exceptions carry a seller-friendly message; platform errors don't.
@@ -167,7 +167,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
             decoration: const InputDecoration(labelText: 'Price', prefixText: '₹ '),
             validator: (v) {
               final n = double.tryParse((v ?? '').trim().replaceAll(',', ''));
-              return n == null || n < 0 ? 'Enter a price, like 899' : null;
+              return n == null || !n.isFinite || n < 0 ? 'Enter a price, like 899' : null;
             },
           ),
           const SizedBox(height: 16),
