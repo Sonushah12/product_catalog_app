@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../../core/constants/app_theme.dart';
 import '../../data/catalog_store.dart';
 import '../../routes/app_routes.dart';
+import 'building_animation.dart';
 import 'catalog_builder.dart';
 import 'catalog_pdf.dart';
 
@@ -134,7 +135,22 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ]),
       );
 
-  Widget _making() => Center(child: Text('making_catalog'.tr));
+  Widget _making() => TweenAnimationBuilder(
+        // Stays hidden for a moment, so designs already built don't flash it.
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 400),
+        curve: const Interval(.4, 1),
+        builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(spacing: 8, children: [
+              BuildingAnimation(photos: store.products.map((p) => p.imagePath).nonNulls.take(4).toList()),
+              Text('making_catalog'.tr, style: Theme.of(context).textTheme.titleMedium),
+            ]),
+          ),
+        ),
+      );
 
   Widget _failed() => Center(
         child: SingleChildScrollView(

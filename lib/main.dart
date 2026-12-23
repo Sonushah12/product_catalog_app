@@ -9,6 +9,7 @@ import 'core/constants/app_theme.dart';
 import 'core/translations.dart';
 import 'data/catalog_store.dart';
 import 'features/catalog/catalog_builder.dart';
+import 'features/splash/splash_overlay.dart';
 import 'routes/app_pages.dart';
 
 Future<void> main() async {
@@ -36,6 +37,7 @@ class CatalogApp extends StatelessWidget {
       title: 'Catalog Maker',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      builder: (_, child) => SplashOverlay(child: child!),
       translations: AppTranslations(),
       locale: localeFor(Get.find<CatalogStore>().language.value),
       fallbackLocale: const Locale('en'),
