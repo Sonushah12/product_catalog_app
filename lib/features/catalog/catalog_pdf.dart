@@ -121,6 +121,8 @@ Future<Uint8List> buildCatalogPdf({
 
   // ── Cover ────────────────────────────────────────────────────────────────
   final logo = _image(brand.logoPath);
+  final email = brand.email.trim(), address = brand.address.trim().replaceAll(RegExp(r'\s+'), ' ');
+  const small = pw.TextStyle(fontSize: 11, color: PdfColors.grey700);
   doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4,
     build: (_) => pw.Column(
@@ -137,6 +139,16 @@ Future<Uint8List> buildCatalogPdf({
         pw.SizedBox(height: 16),
         pw.Text('${products.length} products', style: const pw.TextStyle(color: PdfColors.grey700)),
         if (footer != null) footer,
+        if (email.isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 8),
+            child: pw.UrlLink(destination: 'mailto:$email', child: pw.Text(email, style: small)),
+          ),
+        if (address.isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 4),
+            child: text(address, align: pw.TextAlign.center, maxLines: 2, style: small),
+          ),
       ],
     ),
   ));

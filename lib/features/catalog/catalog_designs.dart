@@ -185,6 +185,26 @@ class CatalogDesigner {
     return _waLink == null ? t : pw.UrlLink(destination: _waLink!, child: t);
   }
 
+  late final bool _hasContact = brand.email.trim().isNotEmpty || brand.address.trim().isNotEmpty;
+
+  /// Email and address, for the last page.
+  pw.Widget _contact(double size, {PdfColor color = _grey, int lines = 2, pw.TextAlign align = pw.TextAlign.left}) {
+    final email = brand.email.trim();
+    return pw.Column(
+      crossAxisAlignment: switch (align) {
+        pw.TextAlign.center => pw.CrossAxisAlignment.center,
+        pw.TextAlign.right => pw.CrossAxisAlignment.end,
+        _ => pw.CrossAxisAlignment.start,
+      },
+      children: [
+        if (email.isNotEmpty)
+          pw.UrlLink(destination: 'mailto:$email', child: pw.FittedBox(fit: pw.BoxFit.scaleDown,
+              child: _text(email, size, color: color, lines: 1))),
+        _text(brand.address.replaceAll(RegExp(r'\s+'), ' '), size, color: color, lines: lines, align: align),
+      ],
+    );
+  }
+
   pw.Widget _qr(double size) => _waLink == null
       ? pw.SizedBox()
       : pw.UrlLink(
@@ -246,9 +266,12 @@ class CatalogDesigner {
       final take = left == 4 || (n.isOdd && left > 4) ? 4 : math.min(3, left);
       final g = products.sublist(i, i + take);
       i += take;
+      final contact = _hasContact && i == products.length;
+      final footY = contact ? 787.0 : 802.0;
       final foot = [
-        _at(44, 802, 300, _text(shop, 8.5, lines: 1)),
-        _at(351, 802, 200, pw.Align(alignment: pw.Alignment.centerRight, child: _order(8.5, color: color))),
+        _at(44, footY, 300, _text(shop, 8.5, lines: 1)),
+        _at(351, footY, 200, pw.Align(alignment: pw.Alignment.centerRight, child: _order(8.5, color: color))),
+        if (contact) _at(44, footY + 12, 507, _contact(8)),
       ];
       if (take == 4) {
         // Tinted feature column on the left, three stacked stories on the right.
@@ -306,6 +329,8 @@ class CatalogDesigner {
 
     final hero = _covers.first;
     final trio = _covers.skip(1).take(3).toList();
+    final rest = _covers.skip(4).toList();
+    final contactHere = _hasContact && rest.isEmpty;
     _page([
       _svg('<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="$g" stop-opacity="0.75"/>'
           '<stop offset="1" stop-color="$t"/></linearGradient></defs>'
@@ -345,17 +370,22 @@ class CatalogDesigner {
       if (trio.isEmpty)
         _at(42, 720, 511, pw.Center(child: _order(16, color: PdfColors.white)))
       else
-        _at(42, 818, 511, pw.Center(child: _order(9, color: PdfColors.white))),
+        _at(42, contactHere ? 797 : 818, 511, pw.Center(child: _order(9, color: PdfColors.white))),
+      if (contactHere)
+        _at(42, trio.isEmpty ? 750 : 809, 511,
+            pw.Center(child: _contact(trio.isEmpty ? 11 : 7.5, color: PdfColors.grey400, align: pw.TextAlign.center))),
     ]);
 
-    final rest = _covers.skip(4).toList();
     for (var i = 0; i < rest.length; i += 6) {
       final g6 = rest.sublist(i, math.min(i + 6, rest.length));
       final bg = _svg('${stripes(378, 712)}<rect x="0" y="712" width="595" height="130" fill="#0E0E10"/>'
           '<path d="M595 632V842H385Z" fill="$c"/>');
+      final contact = _hasContact && i + 6 >= rest.length;
+      final footY = contact ? 726.0 : 740.0;
       final footer = [
-        _at(42, 740, 340, _fit(shop, 34, color: PdfColors.white)),
-        _at(42, 783, 340, _order(10.5, color: PdfColors.white)),
+        _at(42, footY, 340, _fit(shop, 34, color: PdfColors.white)),
+        _at(42, footY + 41, 340, _order(10.5, color: PdfColors.white)),
+        if (contact) _at(42, 786, 340, _contact(8.5, color: PdfColors.grey400)),
         _at(478, 742, 80, _qr(80)),
       ];
       if (g6.length <= 3) {
@@ -458,7 +488,8 @@ class CatalogDesigner {
             ),
             child: _fit(shop.toUpperCase(), 26, color: PdfColors.white),
           ), h: 36),
-          _at(46, 782, 380, _order(13, color: PdfColors.white)),
+          _at(46, _hasContact ? 772 : 782, 380, _order(13, color: PdfColors.white)),
+          if (_hasContact) _at(46, 795, 380, _contact(8.5, color: PdfColors.grey400)),
           _at(477, 756, 72, _qr(72)),
         ] else
           _at(46, 810, 503, pw.Center(child: _order(9, color: color))),
@@ -540,15 +571,20 @@ class CatalogDesigner {
             ]),
           ]),
         ));
-    final footer = [
-      _at(46, 797, 190, pw.Align(alignment: pw.Alignment.centerLeft,
+    List<pw.Widget> footer(bool last) {
+      final contact = last && _hasContact;
+      return [
+      _at(46, contact ? 765 : 797, 190, pw.Align(alignment: pw.Alignment.centerLeft,
           child: pw.FittedBox(fit: pw.BoxFit.scaleDown, child: _bold(shop, 9, lines: 1)))),
-      _at(46, 811, 230, _order(9)),
-    ];
+      _at(46, contact ? 778 : 811, 230, _order(9)),
+      if (contact) _at(46, 792, 190, _contact(7.5, lines: 3)),
+      ];
+    }
     final logo = _logo(34);
 
     // Page 1: two headline products.
     final lead = _covers.take(2).toList();
+    final rest = _covers.skip(2).toList();
     _page([
       _svg('$grad<path d="M0 0H595C560 62 480 18 415 96C360 160 300 170 235 146C130 108 70 215 0 262Z" fill="url(#w)"/>$bottom$blob'),
       _at(46, 0, 156, pw.Container(color: _ink), h: 222),
@@ -561,11 +597,10 @@ class CatalogDesigner {
       monthBox(),
       for (var k = 0; k < lead.length; k++) ..._waveHero(lead[k],
           lead.length == 1 ? 290 : 250 + k * 268, lead.length == 1 ? 430 : 250, k.isEven),
-      ...footer,
+      ...footer(rest.isEmpty),
     ]);
 
     // Then one headline product and a grid of up to six per page.
-    final rest = _covers.skip(2).toList();
     for (var i = 0; i < rest.length;) {
       final left = rest.length - i;
       final g = rest.sublist(i, i + math.min(7, left));
@@ -591,7 +626,7 @@ class CatalogDesigner {
             pw.SizedBox(height: 5),
             _price(grid[k], 13, color: color, center: true),
           ])),
-        ...footer,
+        ...footer(i == rest.length),
       ]);
     }
   }

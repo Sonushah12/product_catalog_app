@@ -66,4 +66,19 @@ void main() {
       await buildCatalogPdf(brand: brand, products: p, template: t);
     }
   });
+
+  test('address and email appear once, without adding pages', () async {
+    final full = Brand(
+        name: 'Riya', phone: '9876543210', address: '12 MG Road, Pune 411001', email: 'riya@example.com');
+    for (final t in CatalogTemplate.values) {
+      for (final n in [1, 2, 5, 9]) {
+        final plain = await buildCatalogPdf(brand: brand, products: products(n), template: t, compress: false);
+        final pdf = await buildCatalogPdf(brand: full, products: products(n), template: t, compress: false);
+        final reason = '${t.name} with $n products';
+        expect('mailto:riya@example.com'.allMatches(latin1.decode(pdf)).length, 1, reason: reason);
+        expect('mailto:'.allMatches(latin1.decode(plain)), isEmpty, reason: reason);
+        expect(pageCount(pdf), pageCount(plain), reason: reason);
+      }
+    }
+  });
 }
