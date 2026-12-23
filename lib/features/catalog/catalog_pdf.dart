@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -98,13 +99,17 @@ Future<Uint8List> buildCatalogPdf({
     return doc.save();
   }
 
+  final order = pw.Text('Order on WhatsApp: ${brand.phone}',
+      style: pw.TextStyle(color: color, fontSize: 11, fontWeight: pw.FontWeight.bold));
+  final whatsapp = normalizePhone(brand.phone);
   final footer = brand.phone.trim().isEmpty
       ? null
       : pw.Container(
           alignment: pw.Alignment.center,
           padding: const pw.EdgeInsets.only(top: 8),
-          child: pw.Text('Order on WhatsApp: ${brand.phone}',
-              style: pw.TextStyle(color: color, fontSize: 11, fontWeight: pw.FontWeight.bold)),
+          child: whatsapp == null
+              ? order
+              : pw.UrlLink(destination: 'https://wa.me/$whatsapp', child: order),
         );
 
   pw.Widget header() => pw.Align(alignment: pw.Alignment.centerLeft, child: pw.Container(
@@ -250,11 +255,22 @@ Future<Uint8List> buildCatalogPdf({
   return doc.save();
 }
 
+/// Phones write where and when a photo was taken into its file. Catalogs go to
+/// strangers, so only the rotation stays.
+Uint8List withoutPhotoDetails(Uint8List photo) {
+  final details = img.decodeJpgExif(photo); // null for other formats, which the PDF re-encodes
+  if (details == null) return photo;
+  final kept = img.ExifData();
+  final rotation = details.imageIfd.orientation;
+  if (rotation != null) kept.imageIfd.orientation = rotation;
+  return img.injectJpgExif(photo, kept) ?? photo;
+}
+
 pw.ImageProvider? _image(String? path) {
   if (path == null) return null;
   try {
     final f = File(path);
-    return f.existsSync() ? pw.MemoryImage(f.readAsBytesSync()) : null;
+    return f.existsSync() ? pw.MemoryImage(withoutPhotoDetails(f.readAsBytesSync())) : null;
   } catch (_) {
     return null; // unreadable or not an image: show the placeholder instead
   }

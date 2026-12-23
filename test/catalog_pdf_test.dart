@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:image/image.dart' as img;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -79,6 +81,33 @@ void main() {
         expect('mailto:'.allMatches(latin1.decode(plain)), isEmpty, reason: reason);
         expect(pageCount(pdf), pageCount(plain), reason: reason);
       }
+    }
+  });
+
+  test('every design links to WhatsApp', () async {
+    for (final t in CatalogTemplate.values) {
+      final pdf = await buildCatalogPdf(brand: brand, products: products(2), template: t, compress: false);
+      expect(latin1.decode(pdf), contains('https://wa.me/919876543210'), reason: t.name);
+    }
+  });
+
+  test('where and how a photo was taken is not shared, but its rotation is kept', () async {
+    final photo = img.Image(width: 20, height: 10);
+    photo.exif.imageIfd.orientation = 6;
+    photo.exif.imageIfd.make = 'SECRETCAMERA';
+    final file = File('${Directory.systemTemp.createTempSync('exif').path}/a.jpg')
+      ..writeAsBytesSync(img.encodeJpg(photo));
+    addTearDown(() => file.parent.deleteSync(recursive: true));
+    expect(latin1.decode(file.readAsBytesSync()), contains('SECRETCAMERA'));
+    final kept = img.decodeJpgExif(withoutPhotoDetails(file.readAsBytesSync()))!;
+    expect(kept.imageIfd.orientation, 6);
+    for (final t in CatalogTemplate.values) {
+      final pdf = await buildCatalogPdf(
+          brand: Brand(name: 'x', logoPath: file.path),
+          products: products(1)..first.imagePath = file.path,
+          template: t,
+          compress: false);
+      expect(latin1.decode(pdf), isNot(contains('SECRETCAMERA')), reason: t.name);
     }
   });
 }

@@ -85,13 +85,17 @@ class Product {
 }
 
 /// Digits with country code, as wa.me needs, or null if this can't be a phone
-/// number. A bare 10-digit number is an Indian mobile.
+/// number. A number without + or 00 has to be Indian: anything else would give
+/// an order link that reaches nobody.
 String? normalizePhone(String input) {
   final hasCode = input.trim().startsWith('+') || input.trim().startsWith('00');
   final digits = input.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
   if (!hasCode && digits.length == 10) return '91$digits';
-  final min = hasCode ? 8 : 11;
-  return digits.length >= min && digits.length <= 15 ? digits : null;
+  if (digits.startsWith('91')) {
+    final local = digits.substring(2).replaceFirst(RegExp(r'^0+'), '');
+    return local.length == 10 ? '91$local' : null;
+  }
+  return hasCode && digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 
 /// 1299 → ₹1,299 ; 129999 → ₹1,29,999 (Indian lakh grouping).

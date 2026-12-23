@@ -33,6 +33,7 @@ class CatalogBuilder extends GetxService {
     if (_pdfs.length > _keep) _pdfs.remove(_pdfs.keys.first);
     pdf.catchError((_) {
       if (identical(_pdfs[template], pdf)) _pdfs.remove(template);
+      _hindi = null;
       return Uint8List(0);
     });
     return pdf;

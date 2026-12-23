@@ -58,6 +58,7 @@ const _en = {
   'description_hint': 'Pure silk, free size',
   'save': 'Save',
   'dont_save': 'Don\'t save',
+  'save_failed': 'Could not save. Free up some space on your phone and try again.',
   'save_changes': 'Save your changes?',
   'delete_product': 'Delete product',
   'deleted': 'Deleted: @name',
@@ -100,7 +101,9 @@ const _en = {
       'We have no server and no login, and we cannot see any of it.\n\n'
       'If you delete the app or lose the phone, your catalog is gone. We cannot bring it back.\n\n'
       'The app shows ads from Google. To do that, Google collects information such as your '
-      'phone\'s advertising ID and rough location. Your shop and product details are never sent to them.',
+      'phone\'s advertising ID and rough location. Your shop and product details are never sent to them.\n\n'
+      'Photo backgrounds are removed on this phone by a Google component, which may send Google '
+      'technical information about how it runs. Your photos are not sent.',
 
   // Catalog
   'share_catalog': 'Share catalog',
@@ -143,6 +146,7 @@ const _hi = {
   'description_hint': 'शुद्ध सिल्क, फ़्री साइज़',
   'save': 'सेव करें',
   'dont_save': 'सेव न करें',
+  'save_failed': 'सेव नहीं हो पाया। फ़ोन में थोड़ी जगह खाली करें और फिर कोशिश करें।',
   'save_changes': 'बदलाव सेव करें?',
   'delete_product': 'सामान हटाएँ',
   'deleted': 'हटाया गया: @name',
@@ -181,7 +185,9 @@ const _hi = {
       'हमारा कोई सर्वर या लॉगिन नहीं है, और हम इनमें से कुछ भी नहीं देख सकते।\n\n'
       'अगर आप ऐप हटाते हैं या फ़ोन खो जाता है, तो कैटलॉग भी चला जाएगा। हम उसे वापस नहीं ला सकते।\n\n'
       'ऐप में Google के विज्ञापन दिखते हैं। इसके लिए Google आपके फ़ोन की विज्ञापन ID और '
-      'मोटी-मोटी लोकेशन जैसी जानकारी लेता है। आपकी दुकान और सामान की जानकारी उन्हें कभी नहीं भेजी जाती।',
+      'मोटी-मोटी लोकेशन जैसी जानकारी लेता है। आपकी दुकान और सामान की जानकारी उन्हें कभी नहीं भेजी जाती।\n\n'
+      'फ़ोटो का बैकग्राउंड इसी फ़ोन में Google के एक टूल से साफ़ होता है। वह टूल अपने काम के बारे में '
+      'तकनीकी जानकारी Google को भेज सकता है। आपकी फ़ोटो नहीं भेजी जातीं।',
   'share_catalog': 'कैटलॉग भेजें',
   'making_catalog': 'आपका कैटलॉग बन रहा है',
   'catalog_empty': 'कैटलॉग बनाने के लिए सामान जोड़ें',

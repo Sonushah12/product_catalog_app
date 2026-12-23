@@ -153,4 +153,46 @@ void main() {
     expect(File(path).readAsBytesSync(), [1, 2, 3]);
     src.deleteSync();
   });
+
+  group('when the old catalog could not be brought over', () {
+    void oldPhoto(String name) => file(name)
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
+
+    test('its photos are kept, and what was typed since is not overwritten', () async {
+      final json = oldFile(); // too long a key makes Hive refuse, like a full phone would
+      file('catalog.json').writeAsStringSync(json.replaceFirst('"id":"1"', '"id":"${'x' * 300}"'));
+      oldPhoto('img_2.jpg');
+      var store = await launch();
+      expect(store.products, isEmpty);
+      expect(file('img_2.jpg').existsSync(), isTrue);
+      await store.saveBrand(Brand(name: 'Typed since'));
+
+      file('catalog.json').writeAsStringSync(json);
+      store = await launch();
+      expect(store.products.length, 2);
+      expect(File(store.products.last.imagePath!).existsSync(), isTrue);
+      expect(store.brand.value.name, 'Typed since');
+    });
+
+    test('photos are kept beside an unreadable file', () async {
+      file('catalog.json').writeAsStringSync('{not json');
+      oldPhoto('img_2.jpg');
+      await launch();
+      await launch();
+      expect(file('img_2.jpg').existsSync(), isTrue);
+    });
+  });
+
+  test('a save that fails changes nothing on screen', () async {
+    final store = await launch();
+    final p = Product(id: '1', name: 'Mug', price: 1);
+    await store.saveProduct(p);
+    await Hive.close(); // every write now fails
+    await expectLater(store.saveProduct(Product(id: '2', name: 'Cup', price: 1)), throwsA(anything));
+    await expectLater(store.deleteProduct(p), throwsA(anything));
+    await expectLater(store.saveBrand(Brand(name: 'New')), throwsA(anything));
+    expect(store.products.single.name, 'Mug');
+    expect(store.brand.value.name, '');
+  });
 }

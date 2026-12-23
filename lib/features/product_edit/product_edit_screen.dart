@@ -84,16 +84,19 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   Future<void> _save() async {
     if (leaving || cleaning || !checkForm(formKey)) return;
     leaving = true; // a second tap must not add it twice
-    final p = existing ?? Product(id: DateTime.now().microsecondsSinceEpoch.toString(), name: '', price: 0);
-    p
-      ..name = name.text.trim()
-      ..price = _amount(price.text)!
-      ..mrp = _amount(mrp.text)
-      ..description = desc.text.trim()
-      ..imagePath = image
-      ..originalPath = original;
-    await store.saveProduct(p);
-    if (mounted) Navigator.pop(context);
+    final saved = await trySave(
+        context,
+        () => store.saveProduct(Product(
+              id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+              name: name.text.trim(),
+              price: _amount(price.text)!,
+              mrp: _amount(mrp.text),
+              description: desc.text.trim(),
+              imagePath: image,
+              originalPath: original,
+            )));
+    leaving = saved;
+    if (saved && mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {
@@ -101,7 +104,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     leaving = true;
     final p = existing!;
     final messenger = ScaffoldMessenger.of(context);
-    await store.deleteProduct(p);
+    leaving = await trySave(context, () => store.deleteProduct(p));
+    if (!leaving) return;
     if (mounted) Navigator.pop(context);
     messenger.hideCurrentSnackBar();
     final closed = await messenger

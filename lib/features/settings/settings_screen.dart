@@ -88,11 +88,9 @@ class _ShopProfile extends StatelessWidget {
       body: ShopForm(
         initial: store.brand.value,
         part: ShopFormPart.all,
-        onSaved: (brand) async {
-          final messenger = ScaffoldMessenger.of(context);
+        onSaved: () {
           Navigator.pop(context);
-          await store.saveBrand(brand);
-          messenger.showSnackBar(SnackBar(content: Text('saved'.tr), duration: const Duration(seconds: 2)));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('saved'.tr), duration: const Duration(seconds: 2)));
         },
       ),
     );

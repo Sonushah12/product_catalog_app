@@ -1,3 +1,4 @@
+import 'package:product_catalog_app/features/catalog/catalog_pages.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -71,5 +72,14 @@ void main() {
     expect(built.length, 4);
     await builder.pdf(CatalogTemplate.values[0]);
     expect(built.length, 5);
+  });
+
+  test('counts the pages of a PDF', () async {
+    for (final n in [1, 5]) {
+      final pdf = await buildCatalogPdf(
+          brand: Brand(), products: [for (var i = 0; i < n; i++) Product(id: '$i', name: 'a', price: 1)],
+          template: CatalogTemplate.showcase);
+      expect(countPages(pdf), n + 1);
+    }
   });
 }

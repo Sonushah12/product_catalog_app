@@ -1,8 +1,9 @@
+import 'package:product_catalog_app/data/catalog_store.dart';
+import 'package:get/get.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:product_catalog_app/data/models.dart';
 
 import 'helpers.dart';
 
@@ -113,4 +114,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a failed save says so, and can be tried again', (tester) async {
+    final full = _FullPhone(dir);
+    await full.load();
+    Get.delete<CatalogStore>(force: true);
+    Get.put<CatalogStore>(full);
+    await openApp(tester);
+    await tapText(tester, 'Add your first photo');
+    await tapText(tester, 'No photo');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Product name'), 'Mug');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Price'), '10');
+    await tapText(tester, 'Save');
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Mug'), findsOneWidget); // still open, nothing lost
+    full.isFull = false;
+    await tapText(tester, 'Save');
+    expect(full.products.single.name, 'Mug');
+    expect(find.text('Product name'), findsNothing);
+  });
+
+  testWidgets('a failed shop save says so and keeps what was typed', (tester) async {
+    final full = _FullPhone(dir);
+    await full.load();
+    Get.delete<CatalogStore>(force: true);
+    Get.put<CatalogStore>(full);
+    await openApp(tester);
+    await tapText(tester, 'Settings');
+    await tapText(tester, 'Shop profile');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Shop name'), 'New name');
+    await tapText(tester, 'Save');
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'New name'), findsOneWidget);
+    full.isFull = false;
+    await tester.pumpAndSettle(const Duration(seconds: 5)); // the message covers Save meanwhile
+    await tapText(tester, 'Save');
+    expect(full.brand.value.name, 'New name');
+    expect(find.text('Shop name'), findsNothing);
+  });
+}
+
+class _FullPhone extends CatalogStore {
+  _FullPhone(super.dir) : super(inMemory: true);
+  bool isFull = true;
+
+  @override
+  Future<void> saveProduct(Product p) async => isFull ? throw StateError('no space') : super.saveProduct(p);
+
+  @override
+  Future<void> saveBrand(Brand b) async => isFull ? throw StateError('no space') : super.saveBrand(b);
 }

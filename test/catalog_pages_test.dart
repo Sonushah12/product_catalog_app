@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,83 +8,88 @@ import 'package:product_catalog_app/features/catalog/catalog_pages.dart';
 final _png = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
 
+/// Only what the page counter looks for.
+Uint8List pdfOf(int pages) => ascii.encode('/Type/Pages ${'/Type/Page/Parent ' * pages}');
+
 void main() {
-  late StreamController<Uint8List> drawing;
-  late int drawn;
+  late List<int> drawn;
+  var fail = false;
   setUp(() {
-    drawing = StreamController();
-    drawn = 0;
+    drawn = [];
+    fail = false;
   });
 
-  Widget pages(Uint8List pdf) => MaterialApp(
+  Widget viewer(Uint8List pdf) => MaterialApp(
         home: Scaffold(
           body: CatalogPages(
             key: ObjectKey(pdf),
             pdf: pdf,
             loading: const Text('making'),
-            failed: const Text('failed'),
-            draw: (_, __) {
-              drawn++;
-              return drawing.stream;
+            failed: (retry) => TextButton(onPressed: retry, child: const Text('failed')),
+            draw: (_, page, __) async {
+              drawn.add(page);
+              await Future.delayed(const Duration(milliseconds: 50));
+              return fail ? throw StateError('x') : _png;
             },
           ),
         ),
       );
   final page = find.byType(Image);
 
-  void tallScreen(WidgetTester tester) {
+  void phone(WidgetTester tester) {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(360, 1200); // room for two pages
+    tester.view.physicalSize = const Size(360, 640);
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('shows the making view until the first page, then each page as it comes', (tester) async {
-    tallScreen(tester);
-    await tester.pumpWidget(pages(Uint8List(1)));
+  testWidgets('shows the making view until the first page is drawn', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(viewer(pdfOf(2)));
     expect(find.text('making'), findsOneWidget);
-    drawing.add(_png);
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('making'), findsNothing);
+    expect(page, findsWidgets);
+  });
+
+  testWidgets('a long catalog is drawn only where the seller is looking', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(viewer(pdfOf(200)));
+    await tester.pumpAndSettle();
+    expect(drawn.length, lessThan(5));
+    await tester.drag(find.byType(ListView), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(drawn, containsAll([2, 3]));
+    expect(drawn.length, lessThan(8));
+    expect(drawn.toSet().length, drawn.length); // none drawn twice
+  });
+
+  testWidgets('coming back to a catalog shows it at once', (tester) async {
+    phone(tester);
+    final pdf = pdfOf(1);
+    await tester.pumpWidget(viewer(pdf));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(viewer(pdf));
     expect(page, findsOneWidget);
-    drawing.add(_png);
-    await tester.pump();
-    await tester.pump();
-    expect(page, findsNWidgets(2));
+    expect(drawn, [0]);
+    await tester.pumpAndSettle();
   });
 
-  testWidgets('coming back to a catalog shows its pages at once, without drawing again', (tester) async {
-    tallScreen(tester);
-    final pdf = Uint8List(1);
-    await tester.pumpWidget(pages(pdf));
-    drawing.add(_png);
-    await tester.pump();
-    await tester.pumpWidget(const SizedBox());
-    drawing.add(_png); // keeps going while away
-    await tester.pump();
-    await tester.pumpWidget(pages(pdf));
-    expect(page, findsNWidgets(2));
-    expect(drawn, 1);
-  });
-
-  testWidgets('a failure says so, and is tried again next time', (tester) async {
-    final pdf = Uint8List(1);
-    await tester.pumpWidget(pages(pdf));
-    drawing.addError(StateError('x'));
-    await tester.pump();
-    await tester.pump();
-    expect(find.text('failed'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    drawing = StreamController();
-    await tester.pumpWidget(pages(pdf));
-    expect(drawn, 2);
+  testWidgets('a failure says so and can be tried again', (tester) async {
+    phone(tester);
+    fail = true;
+    await tester.pumpWidget(viewer(pdfOf(1)));
+    await tester.pumpAndSettle();
+    fail = false;
+    await tester.tap(find.text('failed'));
+    await tester.pumpAndSettle();
+    expect(page, findsOneWidget);
   });
 
   testWidgets('tapping a page opens it to zoom', (tester) async {
-    await tester.pumpWidget(pages(Uint8List(1)));
-    drawing.add(_png);
-    await tester.pump();
-    await tester.pump();
+    phone(tester);
+    await tester.pumpWidget(viewer(pdfOf(1)));
+    await tester.pumpAndSettle();
     await tester.tap(page);
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);

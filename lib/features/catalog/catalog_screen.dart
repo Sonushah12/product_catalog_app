@@ -20,18 +20,28 @@ class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key, this.preview, this.share = _shareSheet});
 
   final Widget Function(Uint8List pdf)? preview; // tests can't draw PDFs
-  final Future<void> Function(Uint8List pdf, String filename) share;
+
+  /// True once the seller is back, if it was soon enough to ask or show anything.
+  final Future<bool> Function(Uint8List pdf, String filename) share;
+
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
 
   /// Opens the share sheet and waits until the seller is back in the app.
-  static Future<void> _shareSheet(Uint8List pdf, String filename) async {
-    final back = Completer<void>();
-    final listener = AppLifecycleListener(onResume: () {
-      if (!back.isCompleted) back.complete();
+  static Future<bool> _shareSheet(Uint8List pdf, String filename) async {
+    final opened = Completer<void>(), back = Completer<void>();
+    final listener = AppLifecycleListener(onInactive: () {
+      if (!opened.isCompleted) opened.complete();
+    }, onResume: () {
+      if (opened.isCompleted && !back.isCompleted) back.complete();
     });
     try {
       await Printing.sharePdf(bytes: pdf, filename: filename);
-      // The limit is only so that Share can't stay stuck if Android never says.
-      await back.future.timeout(const Duration(minutes: 2), onTimeout: () {});
+      // The package reports success even when no sheet could open.
+      await opened.future.timeout(const Duration(seconds: 8));
+      final since = now();
+      await back.future;
+      return now().difference(since) < const Duration(minutes: 2);
     } finally {
       listener.dispose();
     }
@@ -47,7 +57,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
   late var template =
       CatalogTemplate.values.firstWhere((t) => t.name == store.lastTemplate, orElse: () => CatalogTemplate.magazine);
   late Future<Uint8List> pdf = builder.pdf(template);
-  bool sharing = false;
+  static bool sharing = false; // static, as switching tabs makes a new state
+  late final Worker _changes;
   // The same animation runs on from building the PDF to drawing its first page.
   final _makingKey = GlobalKey();
 
@@ -55,6 +66,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void initState() {
     super.initState();
     if (Get.isRegistered<Ads>()) Get.find<Ads>().prepare();
+    // Undo can bring a product back while this tab is open.
+    _changes = ever(store.revision, (_) => _choose(template));
+  }
+
+  @override
+  void dispose() {
+    _changes.dispose();
+    super.dispose();
   }
 
   void _choose(CatalogTemplate t) {
@@ -67,22 +86,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   String get _filename {
     final shop = store.brand.value.name.trim().replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '-');
-    return '${shop.isEmpty ? 'My-Shop' : shop}-catalog.pdf';
+    // Android's limit is 255 bytes, and one Hindi letter with its signs can take 12.
+    return '${shop.isEmpty ? 'My-Shop' : shop.characters.take(20)}-catalog.pdf';
   }
 
   Future<void> _share(Uint8List bytes) async {
     if (sharing) return;
     sharing = true; // a second tap must not open a second share sheet
     final messenger = ScaffoldMessenger.of(context);
+    var back = false;
     try {
-      await widget.share(bytes, _filename);
-      if (mounted) await afterShare(store);
+      back = await widget.share(bytes, _filename);
     } catch (e) {
       debugPrint('share failed: $e');
       messenger.showSnackBar(SnackBar(content: Text('share_failed'.tr)));
     } finally {
       sharing = false;
     }
+    // Outside the guard: a rating box that never answers must not block Share.
+    if (back && mounted) await afterShare(store);
   }
 
   @override
@@ -102,10 +124,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   if (loading)
                     _making()
                   else if (bytes == null)
-                    _failed()
+                    _failed(() => _choose(template))
                   else
                     widget.preview?.call(bytes) ??
-                        CatalogPages(key: ObjectKey(bytes), pdf: bytes, loading: _making(), failed: _failed()),
+                        CatalogPages(key: ObjectKey(bytes), pdf: bytes, loading: _making(), failed: _failed),
                 ]),
               ),
               Padding(
@@ -172,12 +194,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
       );
 
-  Widget _failed() => Center(
+  Widget _failed(VoidCallback retry) => Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(children: [
             Text('catalog_failed'.tr, textAlign: TextAlign.center),
-            TextButton(onPressed: () => _choose(template), child: Text('try_again'.tr)),
+            TextButton(onPressed: retry, child: Text('try_again'.tr)),
           ]),
         ),
       );
@@ -189,10 +211,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
             Text('catalog_empty'.tr, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: () async {
-                await Get.toNamed(AppRoutes.product);
-                if (mounted) setState(() {}); // the first product may be there now
-              },
+              onPressed: () => Get.toNamed(AppRoutes.product),
               icon: const Icon(Icons.add),
               label: Text('add_product'.tr),
             ),

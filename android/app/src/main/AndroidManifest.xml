@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only for Google's ads. Shop and product details never leave the phone. -->
+    <!-- For Google's ads and the one-time background remover download. Shop and product details are never sent. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Catalog Maker"

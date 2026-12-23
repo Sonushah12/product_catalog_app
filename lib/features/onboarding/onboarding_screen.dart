@@ -97,11 +97,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               initial: store.brand.value,
               part: part,
               onSkip: part == ShopFormPart.details ? _finish : null,
-              onSaved: (brand) async {
-                await store.saveBrand(brand);
-                if (part == ShopFormPart.details) return _finish();
-                if (mounted) setState(() => step = 2);
-              },
+              onSaved: () => part == ShopFormPart.details ? _finish() : setState(() => step = 2),
             ),
           ),
         ],

@@ -61,25 +61,27 @@ class CatalogStore extends GetxService {
   }
 
   Future<void> saveBrand(Brand b) async {
+    await _shop.put('brand', _withNames(b.toJson()));
     brand.value = b;
     revision.value++;
-    await _shop.put('brand', _withNames(b.toJson()));
   }
 
-  /// Adds [p], or updates it if it is already there.
+  /// Adds [p], or replaces the product with the same id. Like every save here,
+  /// it reaches the phone's storage first, so a failure leaves nothing changed.
   Future<void> saveProduct(Product p) async {
-    if (!products.contains(p)) products.add(p);
-    _sort();
-    products.refresh();
-    revision.value++;
     await _products.put(p.id, _withNames(p.toJson()));
+    products
+      ..removeWhere((old) => old.id == p.id)
+      ..add(p);
+    _sort();
+    revision.value++;
   }
 
   /// Leaves the photo files, so the product can be saved again to undo this.
   Future<void> deleteProduct(Product p) async {
-    products.remove(p);
-    revision.value++;
     await _products.delete(p.id);
+    products.removeWhere((old) => old.id == p.id);
+    revision.value++;
   }
 
   void removePhotos(Product p) {
@@ -131,8 +133,12 @@ class CatalogStore extends GetxService {
       return;
     }
     try {
-      await _shop.put('brand', _withNames(oldBrand.toJson()));
-      await _products.putAll({for (final p in oldProducts) p.id: _withNames(p.toJson())});
+      // On a retry, what was typed since the failure wins over the old file.
+      if (!_shop.containsKey('brand')) await _shop.put('brand', _withNames(oldBrand.toJson()));
+      await _products.putAll({
+        for (final p in oldProducts)
+          if (!_products.containsKey(p.id)) p.id: _withNames(p.toJson()),
+      });
       await _shop.flush();
       await _products.flush();
       if (oldProducts.every((p) => _products.containsKey(p.id))) await old.rename('${old.path}.migrated');
@@ -143,6 +149,10 @@ class CatalogStore extends GetxService {
 
   /// Photos left behind by cancelled edits or an app closed before Undo ended.
   Future<void> _removeStrayPhotos() async {
+    // An old catalog that could not be brought over still needs its photos.
+    for (final old in ['catalog.json', 'catalog.json.bad']) {
+      if (await File('${dir.path}/$old').exists()) return;
+    }
     final used = {
       brand.value.logoPath,
       for (final p in products) ...[p.imagePath, p.originalPath],

@@ -7,7 +7,7 @@ import '../../core/constants/app_theme.dart';
 import '../../core/form_check.dart';
 import '../../core/photo_picker.dart';
 import '../../core/unsaved_guard.dart';
-import '../../data/models.dart';
+import '../../data/catalog_store.dart';
 
 /// Which shop fields to ask for: onboarding asks in two steps, Settings shows all.
 enum ShopFormPart { required, details, all }
@@ -16,7 +16,7 @@ class ShopForm extends StatefulWidget {
   const ShopForm({super.key, required this.initial, required this.part, required this.onSaved, this.onSkip});
   final Brand initial;
   final ShopFormPart part;
-  final ValueChanged<Brand> onSaved;
+  final VoidCallback onSaved;
   final VoidCallback? onSkip;
 
   @override
@@ -56,8 +56,14 @@ class _ShopFormState extends State<ShopForm> {
     super.dispose();
   }
 
-  void _save() {
-    if (checkForm(formKey)) widget.onSaved(_brand);
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving || !checkForm(formKey)) return;
+    _saving = true;
+    final saved = await trySave(context, () => Get.find<CatalogStore>().saveBrand(_brand));
+    _saving = false;
+    if (saved && mounted) widget.onSaved();
   }
 
   Future<void> _pickLogo() async {
