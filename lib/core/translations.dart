@@ -1,7 +1,22 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+/// Code, and the name people know it by.
+const languages = [('en', 'English'), ('hi', 'हिन्दी')];
+
 Locale localeFor(String language) => Locale(language == 'hi' ? 'hi' : 'en');
+
+/// Switches every open screen to [language]. Not Get.updateLocale: that runs
+/// a debug reassemble of the whole app.
+void showLanguage(String language) {
+  Get.locale = localeFor(language);
+  void rebuild(Element e) {
+    e.markNeedsBuild();
+    e.visitChildren(rebuild);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(rebuild);
+}
 
 class AppTranslations extends Translations {
   @override

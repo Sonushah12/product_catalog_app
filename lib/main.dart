@@ -9,7 +9,6 @@ import 'core/constants/app_theme.dart';
 import 'core/translations.dart';
 import 'data/catalog_store.dart';
 import 'routes/app_pages.dart';
-import 'routes/app_routes.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +39,7 @@ class CatalogApp extends StatelessWidget {
       fallbackLocale: const Locale('en'),
       supportedLocales: const [Locale('en'), Locale('hi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      initialRoute: AppRoutes.home,
+      initialRoute: firstRoute(Get.find<CatalogStore>()),
       getPages: AppPages.pages,
     );
   }
