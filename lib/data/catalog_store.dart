@@ -151,6 +151,7 @@ class CatalogStore extends GetxService {
     await for (final f in dir.list()) {
       if (f is! File) continue;
       final name = f.path.split(RegExp(r'[/\\]')).last;
+      if (name.startsWith('font_')) await f.delete(); // downloaded by versions before fonts were built in
       if (!name.startsWith('img_') && !name.startsWith('clean_') || used.contains(name)) continue;
       if ((await f.lastModified()).isBefore(cutoff)) await f.delete();
     }

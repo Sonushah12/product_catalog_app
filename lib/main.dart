@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -16,6 +17,10 @@ Future<void> main() async {
   await store.load();
   Get.put(store, permanent: true);
 
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
+
   runApp(const CatalogApp());
 }
 
@@ -27,7 +32,7 @@ class CatalogApp extends StatelessWidget {
     return GetMaterialApp(
       title: 'Catalog Maker',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.light,
       initialRoute: AppRoutes.home,
       getPages: AppPages.pages,
     );

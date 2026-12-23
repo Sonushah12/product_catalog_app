@@ -119,7 +119,7 @@ void main() {
 
   test('removes stray photos only', () async {
     final old = DateTime.now().subtract(const Duration(days: 2));
-    for (final n in ['img_used.jpg', 'img_stray.jpg', 'clean_stray.png', 'img_logo.png', 'notes.txt']) {
+    for (final n in ['img_used.jpg', 'img_stray.jpg', 'clean_stray.png', 'font_old.ttf', 'img_logo.png', 'notes.txt']) {
       file(n)
         ..writeAsBytesSync([1])
         ..setLastModifiedSync(old);
@@ -142,6 +142,7 @@ void main() {
     expect(file('notes.txt').existsSync(), isTrue);
     expect(file('img_stray.jpg').existsSync(), isFalse);
     expect(file('clean_stray.png').existsSync(), isFalse);
+    expect(file('font_old.ttf').existsSync(), isFalse);
   });
 
   test('importImage copies the file into the store folder', () async {

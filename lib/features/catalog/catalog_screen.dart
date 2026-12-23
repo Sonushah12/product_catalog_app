@@ -21,7 +21,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   var template = CatalogTemplate.magazine;
 
   Future<Uint8List> _build() async =>
-      _buildInBackground(store.brand.value, store.products.toList(), template, await loadCatalogFonts(template, store.dir));
+      _buildInBackground(store.brand.value, store.products.toList(), template, await loadCatalogFonts(template));
 
   // Decoding photos is slow, so it runs off the UI thread. Static, so the isolate doesn't capture the screen.
   static Future<Uint8List> _buildInBackground(
