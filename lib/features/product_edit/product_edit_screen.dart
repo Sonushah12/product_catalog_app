@@ -123,6 +123,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text((existing == null ? 'add_product' : 'edit_product').tr)),
         body: Form(
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           key: formKey,
           // Not a ListView: that drops off-screen fields, and they'd go unchecked.
           child: SingleChildScrollView(

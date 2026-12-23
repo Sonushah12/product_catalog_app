@@ -71,6 +71,7 @@ class _ShopFormState extends State<ShopForm> {
     final form = Column(children: [
       Expanded(
         child: Form(
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           key: formKey,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

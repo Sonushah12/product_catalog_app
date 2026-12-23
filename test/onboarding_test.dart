@@ -36,6 +36,8 @@ void main() {
     await tapText(tester, 'Continue');
     expect(find.text('Enter your shop name'), findsOneWidget);
     await tester.enterText(field('Shop name'), 'Riya Home');
+    await tester.pump();
+    expect(find.text('Enter your shop name'), findsNothing); // gone as soon as it is right
     await tester.enterText(field('WhatsApp number'), '12345');
     await tapText(tester, 'Continue');
     expect(find.textContaining('Enter a 10-digit number'), findsOneWidget);

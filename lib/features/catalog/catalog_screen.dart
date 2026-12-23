@@ -12,23 +12,15 @@ import '../../services/ads.dart';
 import '../../services/share_follow_up.dart';
 import 'building_animation.dart';
 import 'catalog_builder.dart';
+import 'catalog_pages.dart';
 import 'catalog_pdf.dart';
 
 /// Pick a design by its picture, see the real catalog, share it.
 class CatalogScreen extends StatefulWidget {
-  const CatalogScreen({super.key, this.preview = _pages, this.share = _shareSheet});
+  const CatalogScreen({super.key, this.preview, this.share = _shareSheet});
 
-  final Widget Function(Uint8List pdf) preview;
+  final Widget Function(Uint8List pdf)? preview; // tests can't draw PDFs
   final Future<void> Function(Uint8List pdf, String filename) share;
-
-  static Widget _pages(Uint8List pdf) => PdfPreview(
-        build: (_) => pdf,
-        useActions: false,
-        canDebug: false,
-        loadingWidget: const SizedBox(),
-        scrollViewDecoration: const BoxDecoration(color: AppTheme.blank),
-        pdfPreviewPageDecoration: const BoxDecoration(color: Colors.white),
-      );
 
   /// Opens the share sheet and waits until the seller is back in the app.
   static Future<void> _shareSheet(Uint8List pdf, String filename) async {
@@ -56,6 +48,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
       CatalogTemplate.values.firstWhere((t) => t.name == store.lastTemplate, orElse: () => CatalogTemplate.magazine);
   late Future<Uint8List> pdf = builder.pdf(template);
   bool sharing = false;
+  // The same animation runs on from building the PDF to drawing its first page.
+  final _makingKey = GlobalKey();
 
   @override
   void initState() {
@@ -104,12 +98,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
             final bytes = loading ? null : made.data;
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
-                child: loading
-                    ? _making()
-                    : bytes == null
-                        ? _failed()
-                        // A new key, because the preview only draws the PDF it started with.
-                        : KeyedSubtree(key: ObjectKey(bytes), child: widget.preview(bytes)),
+                child: Stack(fit: StackFit.expand, children: [
+                  if (loading)
+                    _making()
+                  else if (bytes == null)
+                    _failed()
+                  else
+                    widget.preview?.call(bytes) ??
+                        CatalogPages(key: ObjectKey(bytes), pdf: bytes, loading: _making(), failed: _failed()),
+                ]),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -158,6 +155,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       );
 
   Widget _making() => TweenAnimationBuilder(
+        key: _makingKey,
         // Stays hidden for a moment, so designs already built don't flash it.
         tween: Tween(begin: 0.0, end: 1.0),
         duration: const Duration(milliseconds: 400),
