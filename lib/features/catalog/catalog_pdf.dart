@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/models.dart';
 import 'catalog_designs.dart';
+import 'hindi_text.dart';
 
 enum CatalogTemplate { magazine, studio, bold, wave, grid, list, showcase }
 
@@ -27,7 +28,25 @@ class CatalogFonts {
   final pw.Font fallback;
 }
 
-/// Builds the catalog PDF. Without [fonts] (no internet for the download)
+String _shopName(Brand brand) => brand.name.trim().isEmpty ? 'My Shop' : brand.name.trim();
+
+String pieces(int count, String shop) => '$count ${count == 1 ? 'piece' : 'pieces'} from $shop';
+
+/// Draws every Hindi word [buildCatalogPdf] will need for this catalog.
+Future<HindiWords> hindiFor(Brand brand, List<Product> products) {
+  final shop = _shopName(brand);
+  final names = [shop, for (final p in products) p.name.trim()];
+  return HindiWords.render(
+    bold: [
+      ...names,
+      for (final n in names) n.toUpperCase(), // some designs set names in capitals
+      for (final n in names) if (n.isNotEmpty) String.fromCharCode(n.runes.first), // stands in for a photo
+    ],
+    regular: [shop, pieces(products.length, shop), brand.address, for (final p in products) p.description],
+  );
+}
+
+/// Builds the catalog PDF. Without [fonts]
 /// the built-in font is used, which has no ₹ glyph, so prices fall back to
 /// "Rs.".
 Future<Uint8List> buildCatalogPdf({
@@ -35,12 +54,17 @@ Future<Uint8List> buildCatalogPdf({
   required List<Product> products,
   required CatalogTemplate template,
   CatalogFonts? fonts,
+  HindiWords hindi = const HindiWords(),
+  bool compress = true,
+  void Function(String word)? onMissingWord,
 }) async {
   final rupee = fonts != null;
+  final text = CatalogText(hindi, onMissingWord: onMissingWord);
   final color = PdfColor.fromInt(brand.colorValue);
-  final shop = brand.name.trim().isEmpty ? 'My Shop' : brand.name.trim();
+  final shop = _shopName(brand);
   final doc = pw.Document(
     title: '$shop catalog',
+    compress: compress,
     theme: fonts == null
         ? null
         : pw.ThemeData.withFont(base: fonts.regular, bold: fonts.bold, fontFallback: [fonts.fallback]),
@@ -56,6 +80,7 @@ Future<Uint8List> buildCatalogPdf({
       products: products,
       display: fonts?.display,
       price: (v) => formatPrice(v, rupee: rupee),
+      text: text,
       image: (path) => images.putIfAbsent(path, () => _image(path)),
     );
     if (products.isNotEmpty) {
@@ -86,10 +111,10 @@ Future<Uint8List> buildCatalogPdf({
         padding: const pw.EdgeInsets.only(bottom: 6),
         margin: const pw.EdgeInsets.only(bottom: 12),
         decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: color, width: 2))),
-        child: pw.Text(shop, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: color)),
+        child: text(shop, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: color)),
       ));
 
-  pw.Widget nameText(Product p, double size) => pw.Text(p.name,
+  pw.Widget nameText(Product p, double size) => text(p.name,
       maxLines: 2, style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold));
   pw.Widget priceText(Product p, double size) => pw.Text(price(p),
       style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold, color: color));
@@ -103,7 +128,7 @@ Future<Uint8List> buildCatalogPdf({
       children: [
         if (logo != null) pw.SizedBox(height: 140, child: pw.Image(logo, fit: pw.BoxFit.contain)),
         pw.SizedBox(height: 24),
-        pw.Text(shop, textAlign: pw.TextAlign.center,
+        text(shop, align: pw.TextAlign.center,
             style: pw.TextStyle(fontSize: 36, fontWeight: pw.FontWeight.bold, color: color)),
         pw.SizedBox(height: 8),
         pw.Text('Product Catalog', style: const pw.TextStyle(fontSize: 18, color: PdfColors.grey700)),
@@ -176,7 +201,7 @@ Future<Uint8List> buildCatalogPdf({
                   child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                     nameText(p, 13),
                     if (p.description.trim().isNotEmpty)
-                      pw.Text(p.description, maxLines: 3,
+                      text(p.description, maxLines: 3,
                           style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
                   ]),
                 ),
@@ -194,12 +219,12 @@ Future<Uint8List> buildCatalogPdf({
             header(),
             pw.Expanded(child: _photo(p.imagePath)),
             pw.SizedBox(height: 16),
-            pw.Text(p.name, maxLines: 2, textAlign: pw.TextAlign.center,
+            text(p.name, maxLines: 2, align: pw.TextAlign.center,
                 style: const pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
             if (p.description.trim().isNotEmpty)
               pw.Padding(
                 padding: const pw.EdgeInsets.only(top: 6),
-                child: pw.Text(p.description, maxLines: 4, textAlign: pw.TextAlign.center,
+                child: text(p.description, maxLines: 4, align: pw.TextAlign.center,
                     style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
               ),
             pw.SizedBox(height: 10),

@@ -4,6 +4,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/models.dart';
+import 'catalog_pdf.dart' show pieces;
+import 'hindi_text.dart';
 
 const _w = 595.0, _h = 842.0; // A4 in points
 const _ink = PdfColor.fromInt(0xFF1D1D1F);
@@ -24,6 +26,7 @@ class CatalogDesigner {
     required this.display,
     required this.price,
     required this.image,
+    required this.text,
     DateTime? now,
   }) : now = now ?? DateTime.now();
 
@@ -34,6 +37,7 @@ class CatalogDesigner {
   final pw.Font? display;
   final String Function(double) price;
   final pw.ImageProvider? Function(String?) image;
+  final CatalogText text;
   final DateTime now;
 
   late final PdfColor color = PdfColor.fromInt(brand.colorValue);
@@ -69,7 +73,7 @@ class CatalogDesigner {
 
   pw.Widget _title(String s, double size,
           {PdfColor color = _ink, int lines = 2, pw.TextAlign align = pw.TextAlign.left}) =>
-      pw.Text(s, maxLines: _lines(s, lines), textAlign: align,
+      text(s, maxLines: _lines(s, lines), align: align,
           style: pw.TextStyle(font: display, fontBold: display, fontSize: _size(s, size, lines), color: color,
               fontWeight: pw.FontWeight.bold, lineSpacing: -size * .12));
 
@@ -86,14 +90,14 @@ class CatalogDesigner {
 
   pw.Widget _bold(String s, double size,
           {PdfColor color = _ink, int lines = 2, pw.TextAlign align = pw.TextAlign.left}) =>
-      pw.Text(s, maxLines: _lines(s, lines), textAlign: align,
+      text(s, maxLines: _lines(s, lines), align: align,
           style: pw.TextStyle(fontSize: _size(s, size, lines), color: color, fontWeight: pw.FontWeight.bold));
 
   pw.Widget _text(String s, double size,
           {PdfColor color = _grey, int lines = 3, pw.TextAlign align = pw.TextAlign.left}) =>
       s.trim().isEmpty
           ? pw.SizedBox()
-          : pw.Text(s.trim(), maxLines: lines, textAlign: align,
+          : text(s.trim(), maxLines: lines, align: align,
               style: pw.TextStyle(fontSize: size, color: color, lineSpacing: size * .3));
 
   pw.Widget _price(Product p, double size,
@@ -217,7 +221,7 @@ class CatalogDesigner {
         _fit('Product', 74), _fit('Catalog', 74),
         pw.SizedBox(height: 18), _bar(62),
         pw.SizedBox(height: 22),
-        _text('${products.length} ${products.length == 1 ? 'piece' : 'pieces'} from $shop', 12),
+        _text(pieces(products.length, shop), 12),
       ])),
       _at(44, 740, 200, _fit('${now.year}', 62)),
       _at(270, 765, 285, pw.Align(alignment: pw.Alignment.centerRight, child: _order(10, color: color))),

@@ -190,15 +190,15 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: 132,
       height: 187, // A4
-      color: Colors.white,
-      foregroundDecoration: BoxDecoration(border: Border.all(color: AppTheme.line)),
       child: MediaQuery.withNoTextScaling(
         child: Column(children: [
           Expanded(
-            child: Center(
+            child: Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(border: Border.all(color: AppTheme.line)),
               child: logo == null
                   ? Icon(Icons.storefront_outlined, size: 44, color: colour)
                   : Image.file(File(logo!), width: 76, height: 76, fit: BoxFit.contain, cacheWidth: 304,
