@@ -11,6 +11,7 @@ import 'data/catalog_store.dart';
 import 'features/catalog/catalog_builder.dart';
 import 'features/splash/splash_overlay.dart';
 import 'routes/app_pages.dart';
+import 'services/ads.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +21,7 @@ Future<void> main() async {
   await store.load();
   Get.put(store, permanent: true);
   Get.put(CatalogBuilder(store), permanent: true);
+  Get.put(Ads(), permanent: true); // starts when the products screen opens
 
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));

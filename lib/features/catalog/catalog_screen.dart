@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:printing/printing.dart';
 import '../../core/constants/app_theme.dart';
 import '../../data/catalog_store.dart';
 import '../../routes/app_routes.dart';
+import '../../services/ads.dart';
+import '../../services/share_follow_up.dart';
 import 'building_animation.dart';
 import 'catalog_builder.dart';
 import 'catalog_pdf.dart';
@@ -27,8 +30,20 @@ class CatalogScreen extends StatefulWidget {
         pdfPreviewPageDecoration: const BoxDecoration(color: Colors.white),
       );
 
-  static Future<void> _shareSheet(Uint8List pdf, String filename) =>
-      Printing.sharePdf(bytes: pdf, filename: filename);
+  /// Opens the share sheet and waits until the seller is back in the app.
+  static Future<void> _shareSheet(Uint8List pdf, String filename) async {
+    final back = Completer<void>();
+    final listener = AppLifecycleListener(onResume: () {
+      if (!back.isCompleted) back.complete();
+    });
+    try {
+      await Printing.sharePdf(bytes: pdf, filename: filename);
+      // The limit is only so that Share can't stay stuck if Android never says.
+      await back.future.timeout(const Duration(minutes: 2), onTimeout: () {});
+    } finally {
+      listener.dispose();
+    }
+  }
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -41,6 +56,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
       CatalogTemplate.values.firstWhere((t) => t.name == store.lastTemplate, orElse: () => CatalogTemplate.magazine);
   late Future<Uint8List> pdf = builder.pdf(template);
   bool sharing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Get.isRegistered<Ads>()) Get.find<Ads>().prepare();
+  }
 
   void _choose(CatalogTemplate t) {
     store.lastTemplate = t.name;
@@ -61,6 +82,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await widget.share(bytes, _filename);
+      if (mounted) await afterShare(store);
     } catch (e) {
       debugPrint('share failed: $e');
       messenger.showSnackBar(SnackBar(content: Text('share_failed'.tr)));

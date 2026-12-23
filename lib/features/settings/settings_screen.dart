@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:in_app_review/in_app_review.dart';
 
 import '../../core/translations.dart';
 import '../../data/catalog_store.dart';
+import '../../services/ads.dart';
 import '../shop/shop_form.dart';
 
 /// Kept equal to pubspec.yaml by a test.
@@ -35,11 +37,23 @@ class SettingsScreen extends StatelessWidget {
       Obx(() => row(Icons.translate, 'language'.tr, () => _chooseLanguage(context, store),
           value: languages.firstWhere((l) => l.$1 == store.language.value, orElse: () => languages.first).$2)),
       const Divider(),
+      row(Icons.star_outline, 'rate_app'.tr, () => _rate(context)),
+      const Divider(),
       row(Icons.lock_outline, 'privacy'.tr, () => Get.to(() => const _Privacy())),
       const Divider(),
       row(Icons.info_outline, 'version'.trParams({'version': appVersion}),
           () => showLicensePage(context: context, applicationName: 'Catalog Maker', applicationVersion: appVersion)),
     ]);
+  }
+
+  Future<void> _rate(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await InAppReview.instance.openStoreListing();
+    } catch (e) {
+      debugPrint('openStoreListing failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text('store_failed'.tr)));
+    }
   }
 
   Future<void> _chooseLanguage(BuildContext context, CatalogStore store) async {
@@ -93,7 +107,16 @@ class _Privacy extends StatelessWidget {
         appBar: AppBar(title: Text('privacy'.tr)),
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          child: Text('privacy_text'.tr, style: Theme.of(context).textTheme.bodyLarge),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 16, children: [
+            Text('privacy_text'.tr, style: Theme.of(context).textTheme.bodyLarge),
+            if (Get.isRegistered<Ads>())
+              FutureBuilder(
+                future: Get.find<Ads>().hasChoices,
+                builder: (_, needed) => needed.data == true
+                    ? TextButton(onPressed: Get.find<Ads>().showChoices, child: Text('ad_choices'.tr))
+                    : const SizedBox(),
+              ),
+          ]),
         ),
       );
 }

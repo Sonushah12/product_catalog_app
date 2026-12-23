@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../data/catalog_store.dart';
 import '../../routes/app_routes.dart';
+import '../../services/ads.dart';
 import '../catalog/catalog_screen.dart';
 import '../products/products_screen.dart';
 import '../settings/settings_screen.dart';
@@ -25,6 +26,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _recoverPhoto();
+    if (Get.isRegistered<Ads>()) Get.find<Ads>().start();
   }
 
   /// Low on memory, Android can close the app while the camera is open. The
@@ -55,7 +57,7 @@ class _HomeShellState extends State<HomeShell> {
             // Products stays alive to keep its scroll position. The others are
             // built when opened, so no catalog is made that nobody looks at.
             child: IndexedStack(index: tab, children: [
-              const ProductsScreen(),
+              ProductsScreen(banner: Get.isRegistered<Ads>() ? const AdBanner() : null),
               if (tab == 1) const CatalogScreen() else const SizedBox(),
               if (tab == 2) const SettingsScreen() else const SizedBox(),
             ]),

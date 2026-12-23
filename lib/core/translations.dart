@@ -92,6 +92,8 @@ const _en = {
   'language': 'Language',
   'rate_app': 'Rate this app',
   'privacy': 'Privacy',
+  'ad_choices': 'Ad choices',
+  'store_failed': 'Could not open the Play Store.',
   'version': 'Version @version',
   'saved': 'Saved',
   'privacy_text': 'Your shop details, products and photos are kept only on this phone. '
@@ -171,6 +173,8 @@ const _hi = {
   'language': 'भाषा',
   'rate_app': 'ऐप को रेटिंग दें',
   'privacy': 'प्राइवेसी',
+  'ad_choices': 'विज्ञापन की पसंद',
+  'store_failed': 'Play Store नहीं खुला।',
   'version': 'वर्शन @version',
   'saved': 'सेव हो गया',
   'privacy_text': 'आपकी दुकान की जानकारी, सामान और फ़ोटो सिर्फ़ इसी फ़ोन में रहते हैं। '
