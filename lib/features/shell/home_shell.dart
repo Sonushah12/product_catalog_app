@@ -1,0 +1,52 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../brand/brand_screen.dart';
+import '../catalog/catalog_screen.dart';
+import '../products/products_screen.dart';
+
+class HomeShell extends StatelessWidget {
+  const HomeShell({super.key});
+
+  static final _tab = 0.obs;
+
+  /// 0 Products, 1 Catalog, 2 Settings.
+  static void openTab(int index) => _tab.value = index;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final tab = _tab.value;
+      return PopScope(
+        canPop: tab == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) openTab(0);
+        },
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            // Products stays alive to keep its scroll position. The others are
+            // built when opened, so no catalog is made that nobody looks at.
+            child: IndexedStack(index: tab, children: [
+              const ProductsScreen(),
+              if (tab == 1) const CatalogScreen() else const SizedBox(),
+              if (tab == 2) const BrandScreen() else const SizedBox(),
+            ]),
+          ),
+          bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Divider(),
+            NavigationBar(
+              selectedIndex: tab,
+              onDestinationSelected: openTab,
+              destinations: [
+                NavigationDestination(icon: const Icon(Icons.grid_view_outlined), label: 'products'.tr),
+                NavigationDestination(icon: const Icon(Icons.menu_book_outlined), label: 'catalog'.tr),
+                NavigationDestination(icon: const Icon(Icons.settings_outlined), label: 'settings'.tr),
+              ],
+            ),
+          ]),
+        ),
+      );
+    });
+  }
+}

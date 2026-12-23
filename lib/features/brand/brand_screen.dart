@@ -63,9 +63,9 @@ class _BrandScreenState extends State<BrandScreen> {
         const Text('Logo', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         Row(children: [
-          PhotoThumb(path: logo, size: 80),
+          SizedBox.square(dimension: 80, child: ProductPhoto(path: logo)),
           const SizedBox(width: 16),
-          OutlinedButton(onPressed: _pickLogo, child: Text(logo == null ? 'Choose logo' : 'Change logo')),
+          Expanded(child: OutlinedButton(onPressed: _pickLogo, child: Text(logo == null ? 'Choose logo' : 'Change logo'))),
           if (logo != null)
             IconButton(
               tooltip: 'Remove logo',

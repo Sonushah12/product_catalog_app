@@ -3,121 +3,121 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/constants/app_theme.dart';
 import '../../data/catalog_store.dart';
 import '../../routes/app_routes.dart';
 
+/// The shop shelf: every product as a photo with its name and price.
 class ProductsScreen extends StatelessWidget {
-  const ProductsScreen({super.key});
+  const ProductsScreen({super.key, this.banner});
+
+  /// An ad. Sits at the top, away from every button.
+  final Widget? banner;
+
+  static const _name = TextStyle(fontSize: 16, height: 1.3);
+  static const _price = TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w700);
+  static const _gap = 14.0;
+
+  void _add() => Get.toNamed(AppRoutes.product);
 
   @override
   Widget build(BuildContext context) {
     final store = Get.find<CatalogStore>();
-    return Scaffold(
-      appBar: AppBar(
-        title: Obx(() => Text(store.brand.value.name.isEmpty ? 'My Products' : store.brand.value.name)),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Get.toNamed(AppRoutes.brand),
-            icon: const Icon(Icons.storefront_outlined),
-            label: const Text('Brand'),
+    return Obx(() {
+      final products = store.products;
+      final shop = store.brand.value.name;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Text(shop.isEmpty ? 'my_shop'.tr : shop,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineSmall),
+        ),
+        if (banner != null && products.isNotEmpty) banner!,
+        Expanded(child: products.isEmpty ? _empty(context) : _grid(context, products)),
+        if (products.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: Text('add_product'.tr)),
           ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Add product',
-        onPressed: () => Get.toNamed(AppRoutes.product),
-        child: const Icon(Icons.add),
-      ),
-      body: Obx(() {
-        if (store.products.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey),
-                SizedBox(height: 16),
-                Text('No products yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                SizedBox(height: 8),
-                Text('Tap + to add your first product', textAlign: TextAlign.center),
-              ]),
+      ]);
+    });
+  }
+
+  Widget _empty(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('empty_products'.tr, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text('empty_products_hint'.tr),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: _add,
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: Text('add_first_photo'.tr),
             ),
-          );
-        }
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-          itemCount: store.products.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          ]),
+        ),
+      );
+
+  Widget _grid(BuildContext context, List<Product> products) => LayoutBuilder(builder: (context, box) {
+        final width = (box.maxWidth - 32 - _gap) / 2;
+        final text = MediaQuery.textScalerOf(context);
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: _gap,
+            mainAxisSpacing: 18,
+            mainAxisExtent: width + 10 + (text.scale(16) * 2 + text.scale(17)) * 1.3,
+          ),
+          itemCount: products.length,
           itemBuilder: (_, i) {
-            final p = store.products[i];
-            return Dismissible(
-              key: ValueKey(p.id),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 24),
-                color: Colors.red.shade400,
-                child: const Icon(Icons.delete_outline, color: Colors.white),
-              ),
-              confirmDismiss: (_) => Get.dialog<bool>(AlertDialog(
-                title: Text('Delete "${p.name}"?'),
-                actions: [
-                  TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
-                  TextButton(onPressed: () => Get.back(result: true), child: const Text('Delete')),
-                ],
-              )),
-              onDismissed: (_) {
-                store.deleteProduct(p);
-              },
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.all(8),
-                  leading: PhotoThumb(path: p.imagePath, size: 56),
-                  title: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(formatPrice(p.price)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Get.toNamed(AppRoutes.product, arguments: p),
-                ),
-              ),
+            final p = products[i];
+            return InkWell(
+              onTap: () => Get.toNamed(AppRoutes.product, arguments: p),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox.square(dimension: width, child: ProductPhoto(path: p.imagePath, cutout: p.hasCleanBackground)),
+                const SizedBox(height: 6),
+                Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _name),
+                Text(formatPrice(p.price), maxLines: 1, overflow: TextOverflow.ellipsis, style: _price),
+              ]),
             );
           },
         );
-      }),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Obx(() => FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                onPressed: store.products.isEmpty ? null : () => Get.toNamed(AppRoutes.catalog),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: Text('Make catalog (${store.products.length})'),
-              )),
-        ),
-      ),
-    );
-  }
+      });
 }
 
-/// Square photo thumbnail with a placeholder when there is no photo.
-class PhotoThumb extends StatelessWidget {
-  const PhotoThumb({super.key, required this.path, required this.size});
+/// A product's photo filling its box, or a quiet placeholder if there is none.
+class ProductPhoto extends StatelessWidget {
+  const ProductPhoto({super.key, required this.path, this.cutout = false});
   final String? path;
-  final double size;
+
+  /// Cleaned photos are trimmed to the product, so cropping would cut it off.
+  final bool cutout;
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = Container(
-      width: size,
-      height: size,
-      color: Colors.grey.shade200,
-      child: const Icon(Icons.image_outlined, color: Colors.grey),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+    const none = Center(child: Icon(Icons.image_outlined, size: 32, color: Color(0xFFA5A5A0)));
+    return ColoredBox(
+      color: AppTheme.blank,
       child: path == null
-          ? placeholder
-          : Image.file(File(path!), width: size, height: size, fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => placeholder),
+          ? none
+          : LayoutBuilder(
+              builder: (context, box) => Padding(
+                padding: EdgeInsets.all(cutout ? box.maxWidth * .08 : 0),
+                child: SizedBox.expand(
+                  child: Image.file(
+                    File(path!),
+                    fit: cutout ? BoxFit.contain : BoxFit.cover,
+                    // Decoded near the drawn size to keep scrolling smooth. The
+                    // extra third keeps 4:3 landscape photos sharp when cropped.
+                    cacheWidth: (box.maxWidth * MediaQuery.devicePixelRatioOf(context) * 4 / 3).round(),
+                    errorBuilder: (_, __, ___) => none,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }
