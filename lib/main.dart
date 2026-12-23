@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'core/constants/app_theme.dart';
 import 'core/translations.dart';
 import 'data/catalog_store.dart';
+import 'features/catalog/catalog_builder.dart';
 import 'routes/app_pages.dart';
 
 Future<void> main() async {
@@ -17,6 +18,7 @@ Future<void> main() async {
   final store = CatalogStore(await getApplicationDocumentsDirectory());
   await store.load();
   Get.put(store, permanent: true);
+  Get.put(CatalogBuilder(store), permanent: true);
 
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
