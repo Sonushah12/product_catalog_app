@@ -20,12 +20,16 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   final existing = Get.arguments as Product?;
   final formKey = GlobalKey<FormState>();
   late final name = TextEditingController(text: existing?.name);
-  late final price = TextEditingController(
-      text: existing == null ? '' : existing!.price.toStringAsFixed(existing!.price % 1 == 0 ? 0 : 2));
+  late final price = TextEditingController(text: _plain(existing?.price));
+  late final mrp = TextEditingController(text: _plain(existing?.mrp));
   late final desc = TextEditingController(text: existing?.description);
   late String? image = existing?.imagePath;
   late String? original = existing?.originalPath;
   bool cleaning = false;
+
+  static String _plain(double? v) => v == null ? '' : v.toStringAsFixed(v % 1 == 0 ? 0 : 2);
+
+  static double? _amount(String? s) => double.tryParse((s ?? '').trim().replaceAll(',', ''));
 
   bool get isCleaned => image != null && original != null && image != original;
 
@@ -33,6 +37,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   void dispose() {
     name.dispose();
     price.dispose();
+    mrp.dispose();
     desc.dispose();
     super.dispose();
   }
@@ -87,7 +92,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     final p = existing ?? Product(id: DateTime.now().microsecondsSinceEpoch.toString(), name: '', price: 0);
     p
       ..name = name.text.trim()
-      ..price = double.parse(price.text.trim().replaceAll(',', ''))
+      ..price = _amount(price.text)!
+      ..mrp = _amount(mrp.text)
       ..description = desc.text.trim()
       ..imagePath = image
       ..originalPath = original;
@@ -113,7 +119,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
               aspectRatio: 1,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
+                  color: isCleaned ? Colors.white : Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey.shade300),
                 ),
@@ -166,8 +172,21 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: 'Price', prefixText: '₹ '),
             validator: (v) {
-              final n = double.tryParse((v ?? '').trim().replaceAll(',', ''));
+              final n = _amount(v);
               return n == null || !n.isFinite || n < 0 ? 'Enter a price, like 899' : null;
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: mrp,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+                labelText: 'MRP (optional)', prefixText: '₹ ', helperText: 'Shows a discount in the catalog'),
+            validator: (v) {
+              if ((v ?? '').trim().isEmpty) return null;
+              final n = _amount(v), p = _amount(price.text);
+              if (n == null || !n.isFinite) return 'Enter a price, like 1299';
+              return p != null && n <= p ? 'MRP must be more than the price' : null;
             },
           ),
           const SizedBox(height: 16),

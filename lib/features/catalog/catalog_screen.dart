@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../data/catalog_store.dart';
+import 'catalog_fonts.dart';
 import 'catalog_pdf.dart';
 
 class CatalogScreen extends StatefulWidget {
@@ -18,34 +18,15 @@ class CatalogScreen extends StatefulWidget {
 
 class _CatalogScreenState extends State<CatalogScreen> {
   final store = Get.find<CatalogStore>();
-  var template = CatalogTemplate.grid;
-  late final Future<List<pw.Font>?> fonts = _loadFonts();
-
-  /// Noto Sans has the ₹ glyph. Downloaded once, then cached by `printing`.
-  static Future<List<pw.Font>?> _loadFonts() async {
-    try {
-      final fonts = await Future.wait([PdfGoogleFonts.notoSansRegular(), PdfGoogleFonts.notoSansBold()])
-          .timeout(const Duration(seconds: 10));
-      // Offline, `printing` returns Helvetica instead of throwing, and that has no ₹.
-      return fonts.every((f) => f is pw.TtfFont) ? fonts : null;
-    } catch (_) {
-      return null; // offline: catalog falls back to "Rs."
-    }
-  }
+  var template = CatalogTemplate.magazine;
 
   Future<Uint8List> _build() async =>
-      _buildInBackground(store.brand.value, store.products.toList(), template, await fonts);
+      _buildInBackground(store.brand.value, store.products.toList(), template, await loadCatalogFonts(template, store.dir));
 
   // Decoding photos is slow, so it runs off the UI thread. Static, so the isolate doesn't capture the screen.
   static Future<Uint8List> _buildInBackground(
-          Brand brand, List<Product> products, CatalogTemplate template, List<pw.Font>? f) =>
-      Isolate.run(() => buildCatalogPdf(
-            brand: brand,
-            products: products,
-            template: template,
-            font: f?[0],
-            boldFont: f?[1],
-          ));
+          Brand brand, List<Product> products, CatalogTemplate template, CatalogFonts? fonts) =>
+      Isolate.run(() => buildCatalogPdf(brand: brand, products: products, template: template, fonts: fonts));
 
   Future<void> _share() async {
     final name = store.brand.value.name.trim().isEmpty ? 'My Shop' : store.brand.value.name.trim();
@@ -57,9 +38,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Your catalog')),
       body: Column(children: [
-        Padding(
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Wrap(spacing: 8, children: [
+          child: Row(spacing: 8, children: [
             for (final t in CatalogTemplate.values)
               ChoiceChip(
                 label: Text(templateLabels[t]!),

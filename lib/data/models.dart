@@ -21,6 +21,9 @@ class Product {
   String id;
   String name;
   double price;
+
+  /// Price before discount, if the seller gave one.
+  double? mrp;
   String description;
 
   /// Photo shown in the catalog (may be the cleaned-up version).
@@ -33,15 +36,21 @@ class Product {
     required this.id,
     required this.name,
     required this.price,
+    this.mrp,
     this.description = '',
     this.imagePath,
     this.originalPath,
   });
 
+  int get percentOff => mrp == null || mrp! <= price ? 0 : ((mrp! - price) / mrp! * 100).floor();
+
+  bool get hasCleanBackground => imagePath != null && originalPath != null && imagePath != originalPath;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'price': price,
+        'mrp': mrp,
         'description': description,
         'imagePath': imagePath,
         'originalPath': originalPath,
@@ -51,6 +60,7 @@ class Product {
         id: j['id'],
         name: j['name'] ?? '',
         price: (j['price'] as num?)?.toDouble() ?? 0,
+        mrp: (j['mrp'] as num?)?.toDouble(),
         description: j['description'] ?? '',
         imagePath: j['imagePath'],
         originalPath: j['originalPath'],

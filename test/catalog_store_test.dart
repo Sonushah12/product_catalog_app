@@ -21,7 +21,7 @@ void main() {
   test('save and load round-trips brand and products', () async {
     final store = CatalogStore(dir);
     store.brand.value = Brand(name: 'Riya Sarees', phone: '9876543210', colorValue: 0xFFB71C1C);
-    store.products.add(Product(id: '1', name: 'Red Saree', price: 899, description: 'Silk'));
+    store.products.add(Product(id: '1', name: 'Red Saree', price: 899, mrp: 1199, description: 'Silk'));
     await store.save();
 
     final again = CatalogStore(dir);
@@ -30,6 +30,7 @@ void main() {
     expect(again.brand.value.colorValue, 0xFFB71C1C);
     expect(again.products.single.name, 'Red Saree');
     expect(again.products.single.price, 899);
+    expect(again.products.single.percentOff, 25);
   });
 
   test('store loads empty when file missing or corrupt', () async {

@@ -1,3 +1,4 @@
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:product_catalog_app/services/background_remover.dart';
@@ -7,6 +8,14 @@ PlatformException downloading() => PlatformException(
     message: 'Waiting for the subject segmentation optional module to be downloaded. Please wait.');
 
 void main() {
+  test('visibleBounds trims transparent margins', () {
+    final rgba = ByteData(4 * 3 * 4);
+    expect(visibleBounds(rgba, 4, 3), isNull);
+    rgba.setUint8((1 * 4 + 1) * 4 + 3, 255);
+    rgba.setUint8((2 * 4 + 2) * 4 + 3, 255);
+    expect(visibleBounds(rgba, 4, 3), const Rect.fromLTRB(1, 1, 3, 3));
+  });
+
   test('retries while the model downloads, then succeeds', () async {
     var calls = 0;
     final result = await retryWhileModelDownloads(() async {

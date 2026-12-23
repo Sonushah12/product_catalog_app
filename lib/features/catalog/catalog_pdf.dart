@@ -5,33 +5,73 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/models.dart';
+import 'catalog_designs.dart';
 
-enum CatalogTemplate { grid, list, showcase }
+enum CatalogTemplate { magazine, studio, bold, wave, grid, list, showcase }
 
 const templateLabels = {
+  CatalogTemplate.magazine: 'Magazine',
+  CatalogTemplate.studio: 'Studio',
+  CatalogTemplate.bold: 'Bold',
+  CatalogTemplate.wave: 'Wave',
   CatalogTemplate.grid: 'Grid',
   CatalogTemplate.list: 'List',
   CatalogTemplate.showcase: 'Showcase',
 };
 
-/// Builds the catalog PDF. Without [font] (no internet for the Noto
-/// download) the built-in font is used, which has no ₹ glyph, so prices
-/// fall back to "Rs.".
+class CatalogFonts {
+  const CatalogFonts({required this.display, required this.regular, required this.bold, required this.fallback});
+  final pw.Font display, regular, bold;
+
+  /// Noto Sans: supplies ₹ and other glyphs the design fonts lack.
+  final pw.Font fallback;
+}
+
+/// Builds the catalog PDF. Without [fonts] (no internet for the download)
+/// the built-in font is used, which has no ₹ glyph, so prices fall back to
+/// "Rs.".
 Future<Uint8List> buildCatalogPdf({
   required Brand brand,
   required List<Product> products,
   required CatalogTemplate template,
-  pw.Font? font,
-  pw.Font? boldFont,
+  CatalogFonts? fonts,
 }) async {
-  final rupee = font != null;
+  final rupee = fonts != null;
   final color = PdfColor.fromInt(brand.colorValue);
   final shop = brand.name.trim().isEmpty ? 'My Shop' : brand.name.trim();
   final doc = pw.Document(
     title: '$shop catalog',
-    theme: font == null ? null : pw.ThemeData.withFont(base: font, bold: boldFont ?? font),
+    theme: fonts == null
+        ? null
+        : pw.ThemeData.withFont(base: fonts.regular, bold: fonts.bold, fontFallback: [fonts.fallback]),
   );
   String price(Product p) => formatPrice(p.price, rupee: rupee);
+
+  if (template.index < CatalogTemplate.grid.index) {
+    final images = <String?, pw.ImageProvider?>{}; // a photo used twice is embedded once
+    final designer = CatalogDesigner(
+      doc: doc,
+      brand: brand,
+      shop: shop,
+      products: products,
+      display: fonts?.display,
+      price: (v) => formatPrice(v, rupee: rupee),
+      image: (path) => images.putIfAbsent(path, () => _image(path)),
+    );
+    if (products.isNotEmpty) {
+      switch (template) {
+        case CatalogTemplate.magazine:
+          designer.magazine();
+        case CatalogTemplate.studio:
+          designer.studio();
+        case CatalogTemplate.bold:
+          designer.bold();
+        default:
+          designer.wave();
+      }
+    }
+    return doc.save();
+  }
 
   final footer = brand.phone.trim().isEmpty
       ? null
@@ -77,6 +117,8 @@ Future<Uint8List> buildCatalogPdf({
   ));
 
   switch (template) {
+    case CatalogTemplate.magazine || CatalogTemplate.studio || CatalogTemplate.bold || CatalogTemplate.wave:
+      break; // returned above
     case CatalogTemplate.grid:
       for (var i = 0; i < products.length; i += 4) {
         final chunk = products.sublist(i, (i + 4).clamp(0, products.length));

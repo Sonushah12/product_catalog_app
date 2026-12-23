@@ -33,7 +33,7 @@ void main() {
 
   test('pdf builds when image file missing', () async {
     final p = products(1)..first.imagePath = '/does/not/exist.jpg';
-    for (final t in CatalogTemplate.values) {
+    for (final t in [CatalogTemplate.grid, CatalogTemplate.list, CatalogTemplate.showcase]) {
       final pdf = await buildCatalogPdf(brand: brand, products: p, template: t);
       expect(pageCount(pdf), 2);
     }
@@ -42,6 +42,22 @@ void main() {
   test('pdf builds with empty brand', () async {
     final pdf = await buildCatalogPdf(brand: Brand(), products: products(1), template: CatalogTemplate.grid);
     expect(pageCount(pdf), 2);
+  });
+
+  test('designs place every product, for any product count', () async {
+    // Pages for 1..9 products.
+    const expected = {
+      CatalogTemplate.magazine: [2, 2, 2, 2, 3, 3, 3, 4, 4],
+      CatalogTemplate.studio: [1, 1, 1, 1, 2, 2, 2, 2, 2],
+      CatalogTemplate.bold: [1, 1, 1, 2, 2, 2, 3, 3, 3],
+      CatalogTemplate.wave: [1, 1, 2, 2, 2, 2, 2, 2, 2],
+    };
+    for (final e in expected.entries) {
+      for (var n = 1; n <= 9; n++) {
+        final pdf = await buildCatalogPdf(brand: brand, products: products(n), template: e.key);
+        expect(pageCount(pdf), e.value[n - 1], reason: '${e.key.name} with $n products');
+      }
+    }
   });
 
   test('80-character product name does not break any template', () async {

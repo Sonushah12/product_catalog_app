@@ -28,8 +28,23 @@ Future<T> retryWhileModelDownloads<T>(
   }
 }
 
-/// Cuts the product out of [imagePath] with on-device ML Kit and places it
-/// on plain white. Product pixels are copied as-is, never regenerated.
+/// Smallest rectangle holding every visible pixel of an RGBA image, or null if it is empty.
+Rect? visibleBounds(ByteData rgba, int width, int height) {
+  var left = width, top = height, right = -1, bottom = -1;
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      if (rgba.getUint8((y * width + x) * 4 + 3) < 16) continue; // ignore faint edge noise
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      bottom = y;
+    }
+  }
+  return right < 0 ? null : Rect.fromLTRB(left + 0.0, top + 0.0, right + 1.0, bottom + 1.0);
+}
+
+/// Cuts the product out of [imagePath] with on-device ML Kit, leaving a
+/// transparent background. Product pixels are copied as-is, never regenerated.
 /// Returns the path of the new PNG in [outDir]. Throws if no product is found.
 Future<String> removeBackground(String imagePath, Directory outDir) async {
   final segmenter = SubjectSegmenter(
@@ -49,12 +64,16 @@ Future<String> removeBackground(String imagePath, Directory outDir) async {
 
     final codec = await ui.instantiateImageCodec(cutout);
     final image = (await codec.getNextFrame()).image;
+    final pixels = (await image.toByteData())!;
+    final box = visibleBounds(pixels, image.width, image.height);
+    if (box == null) {
+      image.dispose();
+      throw Exception('No product found in this photo. Try a photo with the product in the centre.');
+    }
+    // Trim the empty margin so the product fills its space in the catalog.
     final recorder = ui.PictureRecorder();
-    final rect = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
-    Canvas(recorder, rect)
-      ..drawRect(rect, Paint()..color = Colors.white)
-      ..drawImage(image, Offset.zero, Paint());
-    final out = await recorder.endRecording().toImage(image.width, image.height);
+    Canvas(recorder).drawImage(image, -box.topLeft, Paint());
+    final out = await recorder.endRecording().toImage(box.width.toInt(), box.height.toInt());
     final png = await out.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     out.dispose();
