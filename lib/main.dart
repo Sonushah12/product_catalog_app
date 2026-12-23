@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'core/constants/app_theme.dart';
+import 'core/translations.dart';
 import 'data/catalog_store.dart';
 import 'routes/app_pages.dart';
 import 'routes/app_routes.dart';
@@ -33,6 +35,11 @@ class CatalogApp extends StatelessWidget {
       title: 'Catalog Maker',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      translations: AppTranslations(),
+      locale: localeFor(Get.find<CatalogStore>().language.value),
+      fallbackLocale: const Locale('en'),
+      supportedLocales: const [Locale('en'), Locale('hi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       initialRoute: AppRoutes.home,
       getPages: AppPages.pages,
     );
