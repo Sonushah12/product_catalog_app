@@ -21,7 +21,7 @@ void main() {
     final result = await retryWhileModelDownloads(() async {
       if (++calls < 3) throw downloading();
       return 'ok';
-    }, wait: Duration.zero);
+    }, wait: Duration.zero, online: () async => true);
     expect(result, 'ok');
     expect(calls, 3);
   });
@@ -32,10 +32,22 @@ void main() {
       retryWhileModelDownloads(() async {
         calls++;
         throw downloading();
-      }, attempts: 4, wait: Duration.zero),
-      throwsA(isA<Exception>().having((e) => e.toString(), 'message', contains('still downloading'))),
+      }, attempts: 4, wait: Duration.zero, online: () async => true),
+      throwsA(isA<CleanError>().having((e) => e.message, 'message', 'clean_downloading')),
     );
     expect(calls, 4);
+  });
+
+  test('offline, it says so at once instead of waiting', () async {
+    var calls = 0;
+    await expectLater(
+      retryWhileModelDownloads(() async {
+        calls++;
+        throw downloading();
+      }, online: () async => false),
+      throwsA(isA<CleanError>()),
+    );
+    expect(calls, 1);
   });
 
   test('other errors are not retried', () async {

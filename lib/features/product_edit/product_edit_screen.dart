@@ -2,12 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
 
+import '../../core/constants/app_theme.dart';
+import '../../core/form_check.dart';
+import '../../core/photo_picker.dart';
+import '../../core/unsaved_guard.dart';
 import '../../data/catalog_store.dart';
 import '../../services/background_remover.dart';
 
-/// Add a product (no argument) or edit one (argument: the [Product]).
+/// Add a product (no argument, or the path of a photo already taken) or edit
+/// one (argument: the [Product]).
 class ProductEditScreen extends StatefulWidget {
   const ProductEditScreen({super.key});
 
@@ -17,56 +21,49 @@ class ProductEditScreen extends StatefulWidget {
 
 class _ProductEditScreenState extends State<ProductEditScreen> {
   final store = Get.find<CatalogStore>();
-  final existing = Get.arguments as Product?;
+  final Product? existing = Get.arguments is Product ? Get.arguments : null;
+  final String? takenPhoto = Get.arguments is String ? Get.arguments : null;
   final formKey = GlobalKey<FormState>();
   late final name = TextEditingController(text: existing?.name);
   late final price = TextEditingController(text: _plain(existing?.price));
   late final mrp = TextEditingController(text: _plain(existing?.mrp));
   late final desc = TextEditingController(text: existing?.description);
-  late String? image = existing?.imagePath;
-  late String? original = existing?.originalPath;
+  late String? image = existing?.imagePath ?? takenPhoto;
+  late String? original = existing?.originalPath ?? takenPhoto;
+  late bool moreDetails = mrp.text.isNotEmpty || desc.text.isNotEmpty;
+  late final before = _entered;
   bool cleaning = false;
+  bool leaving = false;
 
   static String _plain(double? v) => v == null ? '' : v.toStringAsFixed(v % 1 == 0 ? 0 : 2);
 
   static double? _amount(String? s) => double.tryParse((s ?? '').trim().replaceAll(',', ''));
 
+  (String, String, String, String, String?) get _entered => (name.text, price.text, mrp.text, desc.text, image);
+
   bool get isCleaned => image != null && original != null && image != original;
 
   @override
+  void initState() {
+    super.initState();
+    before; // remember what was there on opening
+    if (existing == null && takenPhoto == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _choosePhoto(first: true));
+    }
+  }
+
+  @override
   void dispose() {
-    name.dispose();
-    price.dispose();
-    mrp.dispose();
-    desc.dispose();
+    for (final c in [name, price, mrp, desc]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _pick(ImageSource source) async {
-    Get.back(); // close the source sheet
-    final x = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 90);
-    if (x == null) return;
-    final path = await store.importImage(x.path);
-    if (mounted) setState(() => image = original = path);
+  Future<void> _choosePhoto({bool first = false}) async {
+    final path = await pickPhoto(context, noPhoto: first);
+    if (path != null && mounted) setState(() => image = original = path);
   }
-
-  void _choosePhoto() => Get.bottomSheet(
-        SafeArea(
-          child: Wrap(children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take photo'),
-              onTap: () => _pick(ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
-              onTap: () => _pick(ImageSource.gallery),
-            ),
-          ]),
-        ),
-        backgroundColor: Colors.white,
-      );
 
   Future<void> _clean() async {
     setState(() => cleaning = true);
@@ -75,12 +72,9 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       if (mounted) setState(() => image = path);
     } catch (e) {
       debugPrint('removeBackground failed: $e');
-      // Our own Exceptions carry a seller-friendly message; platform errors don't.
-      final msg = e is Exception && e.toString().startsWith('Exception: ')
-          ? e.toString().substring('Exception: '.length)
-          : 'Could not clean this photo. Try another photo.';
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text((e is CleanError ? e.message : 'clean_failed').tr)));
       }
     } finally {
       if (mounted) setState(() => cleaning = false);
@@ -88,7 +82,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   }
 
   Future<void> _save() async {
-    if (!formKey.currentState!.validate()) return;
+    if (leaving || cleaning || !checkForm(formKey)) return;
+    leaving = true; // a second tap must not add it twice
     final p = existing ?? Product(id: DateTime.now().microsecondsSinceEpoch.toString(), name: '', price: 0);
     p
       ..name = name.text.trim()
@@ -98,111 +93,170 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       ..imagePath = image
       ..originalPath = original;
     await store.saveProduct(p);
-    Get.back();
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    if (leaving) return;
+    leaving = true;
+    final p = existing!;
+    final messenger = ScaffoldMessenger.of(context);
+    await store.deleteProduct(p);
+    if (mounted) Navigator.pop(context);
+    messenger.hideCurrentSnackBar();
+    final closed = await messenger
+        .showSnackBar(SnackBar(
+          content: Text('deleted'.trParams({'name': p.name}), maxLines: 2, overflow: TextOverflow.ellipsis),
+          duration: const Duration(seconds: 5),
+          persist: false,
+          action: SnackBarAction(label: 'undo'.tr, onPressed: () => store.saveProduct(p)),
+        ))
+        .closed;
+    if (closed != SnackBarClosedReason.action) store.removePhotos(p);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(existing == null ? 'Add product' : 'Edit product')),
-      body: Form(
-        key: formKey,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          GestureDetector(
-            onTap: cleaning ? null : _choosePhoto,
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isCleaned ? Colors.white : Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade300),
+    return UnsavedGuard(
+      changed: () => _entered != before,
+      save: _save,
+      child: Scaffold(
+        appBar: AppBar(title: Text((existing == null ? 'add_product' : 'edit_product').tr)),
+        body: Form(
+          key: formKey,
+          // Not a ListView: that drops off-screen fields, and they'd go unchecked.
+          child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _photo(),
+                const SizedBox(height: 24),
+                TextFormField(
+                  controller: name,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(labelText: 'product_name'.tr),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'error_name'.tr : null,
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(fit: StackFit.expand, children: [
-                  if (image == null)
-                    const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.add_a_photo_outlined, size: 48, color: Colors.grey),
-                      SizedBox(height: 8),
-                      Text('Tap to add photo'),
-                    ])
-                  else
-                    Image.file(File(image!), fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Center(child: Text('Photo missing'))),
-                  if (cleaning)
-                    const ColoredBox(
-                      color: Colors.black38,
-                      child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: price,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: 'price'.tr, prefixText: '₹ '),
+                  validator: (v) {
+                    final n = _amount(v);
+                    return n == null || !n.isFinite || n < 0 ? 'error_price'.tr : null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                if (moreDetails)
+                  ..._details()
+                else
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => moreDetails = true),
+                      icon: const Icon(Icons.expand_more),
+                      label: Text('more_details'.tr),
                     ),
-                ]),
-              ),
-            ),
-          ),
-          if (image != null) ...[
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: cleaning || isCleaned ? null : _clean,
-                  icon: const Icon(Icons.auto_fix_high_outlined),
-                  label: Text(isCleaned ? 'Background cleaned' : 'Clean background'),
-                ),
-              ),
-              if (isCleaned) ...[
-                const SizedBox(width: 12),
-                TextButton(onPressed: () => setState(() => image = original), child: const Text('Undo')),
-              ],
-            ]),
-          ],
-          const SizedBox(height: 20),
-          TextFormField(
-            controller: name,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Product name'),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Enter a name' : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: price,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Price', prefixText: '₹ '),
-            validator: (v) {
-              final n = _amount(v);
-              return n == null || !n.isFinite || n < 0 ? 'Enter a price, like 899' : null;
-            },
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: mrp,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-                labelText: 'MRP (optional)', prefixText: '₹ ', helperText: 'Shows a discount in the catalog'),
-            validator: (v) {
-              if ((v ?? '').trim().isEmpty) return null;
-              final n = _amount(v), p = _amount(price.text);
-              if (n == null || !n.isFinite) return 'Enter a price, like 1299';
-              return p != null && n <= p ? 'MRP must be more than the price' : null;
-            },
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: desc,
-            maxLines: 3,
-            maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Description (optional)', hintText: 'Pure silk, free size'),
-          ),
-        ]),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            onPressed: cleaning ? null : _save,
-            child: const Text('Save product'),
-          ),
+                  ),
+                if (existing != null) ...[
+                  const SizedBox(height: 24),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+                    onPressed: cleaning ? null : _delete,
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text('delete_product'.tr),
+                  ),
+                ],
+              ])),
+        ),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(onPressed: cleaning ? null : _save, child: Text('save'.tr)),
         ),
       ),
     );
   }
+
+  Widget _photo() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        GestureDetector(
+          onTap: cleaning ? null : _choosePhoto,
+          child: AspectRatio(
+            aspectRatio: image == null ? 1.6 : 1,
+            child: ColoredBox(
+              color: AppTheme.blank,
+              child: Stack(fit: StackFit.expand, children: [
+                if (image == null)
+                  Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.add_a_photo_outlined, size: 40, color: AppTheme.grey),
+                      const SizedBox(height: 8),
+                      Text('add_photo'.tr),
+                    ]),
+                  )
+                else
+                  Image.file(File(image!),
+                      fit: BoxFit.contain, errorBuilder: (_, __, ___) => Center(child: Text('photo_missing'.tr))),
+                if (cleaning)
+                  ColoredBox(
+                    color: const Color(0xCCFFFFFF),
+                    child: Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 12),
+                        Text('cleaning'.tr),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+        if (image != null) ...[
+          const SizedBox(height: 4),
+          Wrap(alignment: WrapAlignment.spaceBetween, children: [
+            TextButton.icon(
+              onPressed: cleaning ? null : _choosePhoto,
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: Text('change_photo'.tr),
+            ),
+            if (isCleaned)
+              TextButton.icon(
+                onPressed: () => setState(() => image = original),
+                icon: const Icon(Icons.undo),
+                label: Text('undo_clean'.tr),
+              )
+            else
+              TextButton.icon(
+                onPressed: cleaning ? null : _clean,
+                icon: const Icon(Icons.auto_fix_high_outlined),
+                label: Text('clean_background'.tr),
+              ),
+          ]),
+        ],
+      ]);
+
+  List<Widget> _details() => [
+        TextFormField(
+          controller: mrp,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: 'mrp'.tr, prefixText: '₹ ', helperText: 'mrp_help'.tr),
+          validator: (v) {
+            if ((v ?? '').trim().isEmpty) return null;
+            final n = _amount(v), p = _amount(price.text);
+            if (n == null || !n.isFinite) return 'error_price'.tr;
+            return p != null && n <= p ? 'error_mrp'.tr : null;
+          },
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: desc,
+          maxLines: 3,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(labelText: 'description'.tr, hintText: 'description_hint'.tr),
+        ),
+      ];
 }

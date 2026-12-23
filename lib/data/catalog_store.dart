@@ -82,10 +82,10 @@ class CatalogStore extends GetxService {
     await _products.delete(p.id);
   }
 
-  Future<void> removePhotos(Product p) async {
+  void removePhotos(Product p) {
     for (final path in {p.imagePath, p.originalPath}.nonNulls) {
       final f = File(path);
-      if (await f.exists()) await f.delete();
+      if (f.existsSync()) f.deleteSync();
     }
   }
 
